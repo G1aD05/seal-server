@@ -376,6 +376,12 @@ nobody will be able to ban.
 - **Tier 2 (no password):** Tier 2 is cosmetic only (a yellow name). Any signed-in user can claim it with the
   "Get Tier 2" button in the Admin Panel. The `TIER2_PASSWORD` env var is no longer used. Because anyone can
   claim it, Tier 2 must never be given real permissions.
+- **Tier 2 moderators (granted by Tier 3+):** a separate, owner-granted list (`db.tier2Mods`, managed in the Admin
+  Panel under "Tier 2 Moderators"), *not* the open cosmetic name. They get capped tools under "Tier 2 Tools":
+  timed mute (1-60 min, reason required, 10 per 10 min, can't target staff/other mods, can only lift timed mutes),
+  an info announcement via the banner (200 chars, 1/min, never replaces an admin's banner), and Seal gifts
+  (1-5 each, 20/day, not to self). Every action is in the audit log (`tier2-*`) and visible to the mod in their
+  own recent-actions list. Revoke any time.
 - **Login rate limiting:** 8 failed logins per account+IP and 50 per IP in 15 minutes triggers a 15-minute lockout.
   Tune with `LOGIN_FAIL_MAX_PER_ACCOUNT` and `LOGIN_FAIL_MAX_PER_IP` (the per-IP cap is high on purpose so a
   shared school/office network doesn't lock everyone out).

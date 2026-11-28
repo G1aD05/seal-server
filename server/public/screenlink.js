@@ -1,4 +1,9 @@
-const SCREENLINK = "https://seal-server-rdhv.onrender.com";
+// ScreenLink servers, in priority order. If the current one can't be reached twice in a row
+// the socket switches to the next (wrapping around) and keeps retrying there. Add backup
+// servers to this list; with a single entry nothing changes.
+const SCREENLINK_SERVERS = [
+    "https://seal-server-rdhv.onrender.com"
+];
 
 const SESSION_KEY = "screenlink_session";
 
@@ -37,7 +42,10 @@ const log = SealLog.create('screenlink');
         // CONNECT TO SCREENLINK
         // ============================================================
 
-        const socket = io(SCREENLINK, {
+        let serverIndex = 0;
+        let failedAttempts = 0;
+
+        const socket = io(SCREENLINK_SERVERS[serverIndex], {
             transports: ["websocket", "polling"],
             reconnection: true,
             reconnectionAttempts: Infinity
@@ -46,13 +54,44 @@ const log = SealLog.create('screenlink');
         let sessionId = localStorage.getItem(SESSION_KEY);
 
         // ============================================================
+        // SERVER SWAPPING
+        // ============================================================
+
+        // socket.io keeps retrying on its own; after two failures in a row on one server,
+        // point its next attempt at the next server in the list. A server that doesn't know
+        // our saved session answers "session:expired" (handled below) and we start a new one.
+        socket.on("connect_error", (err) => {
+            failedAttempts++;
+            console.warn(
+                "ScreenLink: can't reach",
+                SCREENLINK_SERVERS[serverIndex],
+                "-",
+                err && err.message
+            );
+
+            if (SCREENLINK_SERVERS.length > 1 && failedAttempts >= 2) {
+                serverIndex = (serverIndex + 1) % SCREENLINK_SERVERS.length;
+                failedAttempts = 0;
+                socket.io.uri = SCREENLINK_SERVERS[serverIndex];
+                console.warn(
+                    "ScreenLink: switching to",
+                    SCREENLINK_SERVERS[serverIndex]
+                );
+            }
+        });
+
+        // ============================================================
         // CONNECTION
         // ============================================================
 
         socket.on("connect", () => {
+            failedAttempts = 0;
+
             console.log(
                 "Connected to ScreenLink:",
-                socket.id
+                socket.id,
+                "via",
+                SCREENLINK_SERVERS[serverIndex]
             );
 
             if (sessionId) {

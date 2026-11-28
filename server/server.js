@@ -292,6 +292,8 @@ function defaultDbShape() {
     suggestions: [],
     tier1Admins: [],
     tier2Users: [],
+    tier2Mods: [],
+    tier2Gifts: {},
     escalations: [],
     deviceBans: [],
     ipBans: [],
@@ -761,6 +763,8 @@ function readDB() {
   if (!Array.isArray(db.suggestions)) { db.suggestions = []; changed = true; }
   if (!Array.isArray(db.tier1Admins)) { db.tier1Admins = []; changed = true; }
   if (!Array.isArray(db.tier2Users)) { db.tier2Users = []; changed = true; }
+  if (!Array.isArray(db.tier2Mods)) { db.tier2Mods = []; changed = true; }
+  if (!db.tier2Gifts || typeof db.tier2Gifts !== 'object' || Array.isArray(db.tier2Gifts)) { db.tier2Gifts = {}; changed = true; }
   if (!Array.isArray(db.escalations)) { db.escalations = []; changed = true; }
   if (!Array.isArray(db.deviceBans)) { db.deviceBans = []; changed = true; }
   if (!Array.isArray(db.ipBans)) { db.ipBans = []; changed = true; }
@@ -983,6 +987,16 @@ function isTier2(username) {
   if (!db) return false;
   return (db.tier2Users || []).map(u => u.toLowerCase()).includes(username.toLowerCase());
 }
+// Tier 2 moderators: the cosmetic Tier 2 name is open to anyone, but these
+// limited moderation tools are ONLY for accounts a Tier 3+ admin has
+// granted (db.tier2Mods) — never inferred from db.tier2Users.
+function isTier2Mod(username) {
+  if (!username) return false;
+  const db = CACHED_DB;
+  if (!db) return false;
+  const lower = username.toLowerCase();
+  return (db.tier2Mods || []).some(u => u.toLowerCase() === lower);
+}
 
 // Returns a human-readable reason the account can't be used right now
 // (banned / temporarily suspended), or null if it's fine. Shared by
@@ -1150,7 +1164,10 @@ function ipBanFor(db, ipi, username) {
 // punishment to everyone else on it.
 const IP_BAN_MESSAGE = 'Access from this network has been blocked. If you think that is a mistake, contact a site admin.';
 function isMuted(record) {
-  return !!(record && record.muted);
+  if (!record || !record.muted) return false;
+  // A timed mute (set by a Tier 2 moderator) lapses on its own.
+  if (record.mutedUntil && Date.now() >= record.mutedUntil) return false;
+  return true;
 }
 function isAdmin(username) {
   return isTier3(username) || isTier1(username);
@@ -1548,6 +1565,12 @@ function requireTier3(req, res, next) {
   }
   requireLogin(req, res, next);
 }
+function requireTier2Mod(req, res, next) {
+  if (!req.session.user || !isTier2Mod(req.session.user)) {
+    return res.status(403).json({ error: 'Tier 2 moderators only.' });
+  }
+  requireLogin(req, res, next);
+}
 function requireTier4(req, res, next) {
   if (!req.session.user || !isTier4(req.session.user)) {
     return res.status(403).json({ error: 'Tier 4 admins only.' });
@@ -1630,7 +1653,7 @@ app.post('/api/register', (req, res) => {
   req.session.sessionVersion = db.users[key].sessionVersion;
   const pub = publicProfile(db.users[key], db);
   res.json({
-    username, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, canSendAudio: canSendAudio(username), canUploadRings: canUploadRings(username), canPostImages: canPostImages(username), seals: pub.seals,
+    username, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, isTier2Mod: isTier2Mod(username), canSendAudio: canSendAudio(username), canUploadRings: canUploadRings(username), canPostImages: canPostImages(username), seals: pub.seals,
     avatarColor: pub.avatarColor, avatarImage: pub.avatarImage, avatarPosition: pub.avatarPosition, ringImage: pub.ringImage
   });
 });
@@ -1667,7 +1690,7 @@ app.post('/api/login', (req, res) => {
   const pub = publicProfile(record, db);
   if (isJailed(record)) return res.json({ username: record.username, jailed: true });
   res.json({
-    username: record.username, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, canSendAudio: canSendAudio(record.username), canUploadRings: canUploadRings(record.username), canPostImages: canPostImages(record.username), seals: pub.seals,
+    username: record.username, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, isTier2Mod: isTier2Mod(record.username), canSendAudio: canSendAudio(record.username), canUploadRings: canUploadRings(record.username), canPostImages: canPostImages(record.username), seals: pub.seals,
     avatarColor: pub.avatarColor, avatarImage: pub.avatarImage, avatarPosition: pub.avatarPosition, ringImage: pub.ringImage
   });
 });
@@ -1701,7 +1724,7 @@ app.get('/api/session', (req, res) => {
   const pub = publicProfile(record, db);
   if (isJailed(record)) return res.json({ username: req.session.user, jailed: true });
   res.json({
-    username: req.session.user, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, canSendAudio: canSendAudio(req.session.user), canUploadRings: canUploadRings(req.session.user), canPostImages: canPostImages(req.session.user), seals: pub.seals,
+    username: req.session.user, isAdmin: pub.isAdmin, isTier3: pub.isTier3, isTier4: pub.isTier4, isOverseer: pub.isOverseer, isTier6: pub.isTier6, isTier1: pub.isTier1, isTier2: pub.isTier2, isTier2Mod: isTier2Mod(req.session.user), canSendAudio: canSendAudio(req.session.user), canUploadRings: canUploadRings(req.session.user), canPostImages: canPostImages(req.session.user), seals: pub.seals,
     avatarColor: pub.avatarColor, avatarImage: pub.avatarImage, avatarPosition: pub.avatarPosition, ringImage: pub.ringImage
   });
 });
@@ -3271,7 +3294,7 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
   }
 
   // Strip every in-app role / permission grant so a re-registered username starts clean.
-  for (const key of ['tier1Admins', 'tier2Users', 'tier3Admins', 'tier4Admins', 'overseerAdmins', 'audioSenders', 'ringUploaders', 'imageUploaders']) {
+  for (const key of ['tier1Admins', 'tier2Users', 'tier2Mods', 'tier3Admins', 'tier4Admins', 'overseerAdmins', 'audioSenders', 'ringUploaders', 'imageUploaders']) {
     if (Array.isArray(db[key])) db[key] = db[key].filter(u => !sameName(u));
   }
   db.friendRequests = (db.friendRequests || []).filter(r => !sameName(r.from) && !sameName(r.to));
@@ -3520,6 +3543,179 @@ app.post('/api/admin/tier2', requireLogin, (req, res) => {
   res.json({ isTier2: true });
 });
 
+// ── Tier 2 moderators ──────────────────────────────────────────────
+// Tier 3+ admins grant this (it is NOT the open, cosmetic Tier 2 name).
+// Deliberately small and capped: timed mute, an info banner, small Seal
+// gifts. Every action is written to the audit log.
+const T2_MAX_MUTE_MIN = 60;
+const T2_MAX_GIFT = 5;
+const T2_DAILY_GIFT_CAP = 20;
+const T2_BANNER_MAX = 200;
+const T2_BANNER_COOLDOWN_MS = 60 * 1000;
+const T2_MUTES_PER_WINDOW = 10;
+const T2_MUTE_WINDOW_MS = 10 * 60 * 1000;
+const t2BannerLast = new Map();
+const t2MuteTimes = new Map();
+function t2Today() { return new Date().toISOString().slice(0, 10); }
+function t2GiftedToday(db, username) {
+  const g = (db.tier2Gifts || {})[username.toLowerCase()];
+  return g && g.day === t2Today() ? g.total : 0;
+}
+// Staff (any admin tier) and other moderators can't be acted on by a Tier 2 mod.
+function t2Protected(username) {
+  return isAdmin(username) || isTier2Mod(username);
+}
+
+app.get('/api/admin/tier2-mods', requireTier3, (req, res) => {
+  res.json(readDB().tier2Mods || []);
+});
+app.post('/api/admin/tier2-mods', requireTier3, (req, res) => {
+  const { username } = req.body || {};
+  if (!username || !String(username).trim()) return res.status(400).json({ error: 'Username is required.' });
+  const db = readDB();
+  const record = db.users[String(username).trim().toLowerCase()];
+  if (!record) return res.status(404).json({ error: 'No account with that username exists.' });
+  db.tier2Mods = db.tier2Mods || [];
+  if (!db.tier2Mods.some(u => u.toLowerCase() === record.username.toLowerCase())) {
+    db.tier2Mods.push(record.username);
+    audit(db, req.session.user, 'grant-tier2-mod', record.username, '');
+    writeDB(db);
+  }
+  res.status(201).json(db.tier2Mods);
+});
+app.delete('/api/admin/tier2-mods/:username', requireTier3, (req, res) => {
+  const db = readDB();
+  const before = (db.tier2Mods || []).length;
+  db.tier2Mods = (db.tier2Mods || []).filter(u => u.toLowerCase() !== req.params.username.toLowerCase());
+  if (db.tier2Mods.length !== before) audit(db, req.session.user, 'revoke-tier2-mod', req.params.username, '');
+  writeDB(db);
+  res.json(db.tier2Mods);
+});
+
+app.get('/api/tier2/me', requireLogin, (req, res) => {
+  if (!isTier2Mod(req.session.user)) return res.json({ isMod: false });
+  const db = readDB();
+  const used = t2GiftedToday(db, req.session.user);
+  res.json({
+    isMod: true,
+    limits: { maxMuteMinutes: T2_MAX_MUTE_MIN, maxGift: T2_MAX_GIFT, dailyGiftCap: T2_DAILY_GIFT_CAP, bannerMax: T2_BANNER_MAX },
+    giftedToday: used,
+    giftRemainingToday: Math.max(0, T2_DAILY_GIFT_CAP - used)
+  });
+});
+
+app.get('/api/tier2/my-log', requireTier2Mod, (req, res) => {
+  const me = req.session.user.toLowerCase();
+  const log = (readDB().auditLog || [])
+    .filter(e => e.actor && e.actor.toLowerCase() === me && String(e.action).startsWith('tier2-'))
+    .slice(-50).reverse();
+  res.json(log);
+});
+
+app.post('/api/tier2/users/:username/mute', requireTier2Mod, (req, res) => {
+  const me = req.session.user;
+  const now = Date.now();
+  const recent = (t2MuteTimes.get(me.toLowerCase()) || []).filter(t => now - t < T2_MUTE_WINDOW_MS);
+  if (recent.length >= T2_MUTES_PER_WINDOW) {
+    return res.status(429).json({ error: `Slow down: max ${T2_MUTES_PER_WINDOW} mutes per ${T2_MUTE_WINDOW_MS / 60000} minutes.` });
+  }
+  const minutes = Math.floor(Number(req.body && req.body.minutes));
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > T2_MAX_MUTE_MIN) {
+    return res.status(400).json({ error: `Pick a mute length from 1 to ${T2_MAX_MUTE_MIN} minutes.` });
+  }
+  const reason = String((req.body && req.body.reason) || '').trim().slice(0, 200);
+  if (!reason) return res.status(400).json({ error: 'A reason is required.' });
+  const db = readDB();
+  const record = findManagedUser(db, res, req.params.username);
+  if (!record) return;
+  if (record.username.toLowerCase() === me.toLowerCase()) return res.status(400).json({ error: "You can't mute yourself." });
+  if (t2Protected(record.username)) return res.status(403).json({ error: "You can't mute staff or other moderators." });
+  if (isMuted(record)) return res.status(409).json({ error: 'That user is already muted.' });
+  record.muted = true;
+  record.mutedUntil = now + minutes * 60 * 1000;
+  record.muteReason = reason;
+  recent.push(now);
+  t2MuteTimes.set(me.toLowerCase(), recent);
+  audit(db, me, 'tier2-mute', record.username, `${minutes}m: ${reason}`);
+  writeDB(db);
+  res.json({ username: record.username, mutedUntil: record.mutedUntil });
+});
+
+app.post('/api/tier2/users/:username/unmute', requireTier2Mod, (req, res) => {
+  const db = readDB();
+  const record = findManagedUser(db, res, req.params.username);
+  if (!record) return;
+  // Only timed mutes can be lifted here; permanent mutes belong to Tier 3+.
+  if (!isMuted(record) || !record.mutedUntil) {
+    return res.status(403).json({ error: 'That user has no timed mute you can lift.' });
+  }
+  record.muted = false;
+  record.mutedUntil = null;
+  record.muteReason = '';
+  audit(db, req.session.user, 'tier2-unmute', record.username, '');
+  writeDB(db);
+  res.json({ username: record.username });
+});
+
+app.post('/api/tier2/banner', requireTier2Mod, (req, res) => {
+  const me = req.session.user;
+  const text = String((req.body && req.body.text) || '').trim();
+  if (!text) return res.status(400).json({ error: 'Announcement text is required.' });
+  if (text.length > T2_BANNER_MAX) return res.status(400).json({ error: `Keep it under ${T2_BANNER_MAX} characters.` });
+  const last = t2BannerLast.get(me.toLowerCase()) || 0;
+  const wait = T2_BANNER_COOLDOWN_MS - (Date.now() - last);
+  if (wait > 0) return res.status(429).json({ error: `Wait ${Math.ceil(wait / 1000)}s before posting again.` });
+  const db = readDB();
+  // Never replace an admin's banner (those have no `by` field).
+  if (db.banner && db.banner.active && !db.banner.by) {
+    return res.status(409).json({ error: 'An admin banner is already showing.' });
+  }
+  db.banner = { active: true, text, type: 'info', by: me };
+  t2BannerLast.set(me.toLowerCase(), Date.now());
+  audit(db, me, 'tier2-banner', null, text.slice(0, 100));
+  writeDB(db);
+  broadcastBanner(db.banner);
+  res.json(db.banner);
+});
+
+app.delete('/api/tier2/banner', requireTier2Mod, (req, res) => {
+  const db = readDB();
+  const by = db.banner && db.banner.active && db.banner.by;
+  if (!by || !(by.toLowerCase() === req.session.user.toLowerCase() || isTier2Mod(by))) {
+    return res.status(403).json({ error: 'You can only clear an announcement posted by a moderator.' });
+  }
+  db.banner = { active: false, text: '', type: 'info' };
+  audit(db, req.session.user, 'tier2-banner-clear', by, '');
+  writeDB(db);
+  broadcastBanner(db.banner);
+  res.json(db.banner);
+});
+
+app.post('/api/tier2/give-seals', requireTier2Mod, (req, res) => {
+  const me = req.session.user;
+  const username = String((req.body && req.body.username) || '').trim();
+  const amount = Number(req.body && req.body.amount);
+  if (!username) return res.status(400).json({ error: 'Username is required.' });
+  if (!Number.isInteger(amount) || amount < 1 || amount > T2_MAX_GIFT) {
+    return res.status(400).json({ error: `Gift 1 to ${T2_MAX_GIFT} Seals at a time.` });
+  }
+  const db = readDB();
+  const record = db.users[username.toLowerCase()];
+  if (!record) return res.status(404).json({ error: 'No account with that username exists.' });
+  if (record.username.toLowerCase() === me.toLowerCase()) return res.status(400).json({ error: "You can't gift yourself." });
+  const used = t2GiftedToday(db, me);
+  if (used + amount > T2_DAILY_GIFT_CAP) {
+    return res.status(400).json({ error: `Daily gift limit reached (${used}/${T2_DAILY_GIFT_CAP} used today).` });
+  }
+  record.seals = Math.round((record.seals + amount) * 100) / 100;
+  db.tier2Gifts = db.tier2Gifts || {};
+  db.tier2Gifts[me.toLowerCase()] = { day: t2Today(), total: used + amount };
+  ledger(db, 'minted', 'tier2', amount);
+  audit(db, me, 'tier2-give-seals', record.username, `+${amount}`);
+  writeDB(db);
+  res.json({ username: record.username, giftedToday: used + amount, giftRemainingToday: T2_DAILY_GIFT_CAP - used - amount });
+});
+
 // ── User Management ────────────────────────────────────────────────
 // A searchable/sortable table plus per-account moderation actions.
 // Permission model:
@@ -3558,7 +3754,8 @@ function adminUserSummary(record, db) {
     suspendedUntil: record.suspendedUntil || null,
     jailed: !!record.jailed,
     jailReason: record.jailReason || '',
-    muted: !!record.muted,
+    muted: isMuted(record),
+    mutedUntil: record.mutedUntil || null,
     muteReason: record.muteReason || '',
     escalated: !!esc,
     deviceBanned: (db.deviceBans || []).some(b => String(b.username).toLowerCase() === record.username.toLowerCase()),
@@ -3983,6 +4180,7 @@ app.post('/api/admin/users/:username/mute', requireTier3, (req, res) => {
   if (!record) return;
   if (blockedByHigherTier(req, res, record)) return;
   record.muted = true;
+  record.mutedUntil = null; // an admin mute is permanent until lifted
   record.muteReason = String((req.body && req.body.reason) || '').slice(0, 300);
   audit(db, req.session.user, 'mute', record.username, record.muteReason);
   writeDB(db);
@@ -3995,6 +4193,7 @@ app.post('/api/admin/users/:username/unmute', requireTier3, (req, res) => {
   if (!record) return;
   if (blockedByHigherTier(req, res, record)) return;
   record.muted = false;
+  record.mutedUntil = null;
   record.muteReason = '';
   audit(db, req.session.user, 'unmute', record.username, '');
   writeDB(db);
@@ -4867,6 +5066,7 @@ app.post('/api/admin/restore', requireTier6, (req, res) => {
   if (!('audioSenders' in incoming)) incoming.audioSenders = [];
   if (!('tier1Admins' in incoming)) incoming.tier1Admins = [];
   if (!('tier2Users' in incoming)) incoming.tier2Users = [];
+  if (!('tier2Mods' in incoming)) incoming.tier2Mods = [];
   if (!('chatRooms' in incoming)) incoming.chatRooms = [{ id: 'general', name: 'General', createdBy: null, createdAt: new Date().toISOString() }];
   if (!('friendRequests' in incoming)) incoming.friendRequests = [];
   if (!('customize' in incoming)) incoming.customize = { background: null, elements: {} };
