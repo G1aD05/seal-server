@@ -373,8 +373,9 @@ nobody will be able to ban.
 - **Audit log (Tier 4 only):** every ban, unban, suspension, mute, force-logout, password reset, escalation,
   dismissal, Seals grant, and tier/permission grant or revoke is recorded (who, what, target, details).
   The latest 3000 entries are kept.
-- **Tier 2 password:** now read from the `TIER2_PASSWORD` env var. There is no default; if it's unset the Tier 2
-  unlock is disabled. Wrong guesses are rate limited (5 per 15 min per account).
+- **Tier 2 (no password):** Tier 2 is cosmetic only (a yellow name). Any signed-in user can claim it with the
+  "Get Tier 2" button in the Admin Panel. The `TIER2_PASSWORD` env var is no longer used. Because anyone can
+  claim it, Tier 2 must never be given real permissions.
 - **Login rate limiting:** 8 failed logins per account+IP and 50 per IP in 15 minutes triggers a 15-minute lockout.
   Tune with `LOGIN_FAIL_MAX_PER_ACCOUNT` and `LOGIN_FAIL_MAX_PER_IP` (the per-IP cap is high on purpose so a
   shared school/office network doesn't lock everyone out).
@@ -383,7 +384,6 @@ nobody will be able to ban.
 |---------|---------|
 | `TIER4_USERNAMES` | Owner-level admins (comma-separated) |
 | `ADMIN_USERNAMES` | Tier 3 admins fixed by the deployment |
-| `TIER2_PASSWORD` | Password for the cosmetic Tier 2 unlock |
 | `LOGIN_FAIL_MAX_PER_ACCOUNT` / `LOGIN_FAIL_MAX_PER_IP` | Login lockout thresholds |
 
 ### Notifications and moderation QoL

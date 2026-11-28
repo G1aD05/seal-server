@@ -1451,7 +1451,13 @@ button.poll-option:hover { border-color: var(--accent); background: var(--bg-4);
 .admin-status-badge.muted { background: rgba(147,165,177,0.18); color: var(--text-2); }
 .admin-status-badge.active { background: rgba(46,203,113,0.15); color: var(--success); }
 .admin-users-actions { display: flex; gap: 4px; flex-wrap: wrap; max-width: 230px; white-space: normal; }
+/* user table: keep the Actions column wide enough to wrap into a few short rows. Every other column is
+   nowrap, so when the modal got narrower this column used to shrink to one button wide and each user
+   turned into a tall stack of buttons; now the table scrolls sideways instead. */
+.admin-users-table .admin-users-actions { min-width: 260px; max-width: 380px; }
+.admin-users-table td { padding-top: 6px; padding-bottom: 6px; }
 .admin-users-actions button {
+  white-space: nowrap;
   font-family: var(--font-mono); font-size: 10px; font-weight: 600;
   padding: 4px 8px; border-radius: var(--radius-sm); cursor: pointer;
   border: 1px solid var(--border-2); background: var(--bg-3); color: var(--text-2);
@@ -1858,10 +1864,14 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss03
 /* ── ADMIN PANEL: tier groups, tabs and search ───────────────── */
 #admin-overlay .modal [hidden] { display: none !important; }
 
+/* The modal is the scroller and has its own top padding (52px, to make room for the close button; see
+   .modal:has(> .modal-close)). A sticky element sticks that far BELOW the top edge unless `top` cancels the
+   padding, otherwise scrolled content shows through the gap above the search bar. */
+#admin-overlay .modal { --admin-pad-top: 52px; padding-top: var(--admin-pad-top); }
 #admin-toolbar {
-  position: sticky; top: -28px; z-index: 5;
+  position: sticky; top: calc(var(--admin-pad-top, 52px) * -1); z-index: 5;
   margin: 0 -28px 18px; padding: 14px 28px 12px;
-  background: var(--surface);
+  background: var(--surf-top, var(--surface));
   border-bottom: 1px solid var(--border);
 }
 .admin-search { position: relative; }
@@ -1921,7 +1931,7 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss03
 .admin-no-results { padding: 28px 12px; text-align: center; font-size: 14px; color: var(--text-3); }
 
 @media (max-width: 560px) {
-  #admin-toolbar { margin: 0 -20px 16px; padding: 12px 20px 10px; top: -20px; }
+  #admin-toolbar { margin: 0 -20px 16px; padding: 12px 20px 10px; }
   .admin-section { padding: 14px; }
 }
 
@@ -2599,6 +2609,7 @@ body { font-size: 14px; line-height: 1.5; font-feature-settings: normal; backgro
 ═══════════════════════════════════════════════════════════════ */
 :root {
   --surf-grad:   linear-gradient(180deg, #ffffff 0%, #f6f6f6 100%);
+  --surf-top:    #fcfcfc;   /* ~ the top of --surf-grad, for bars that stick to the top of a modal */
   --surf-edge:   #d9d9d9;
   --surf-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(0,0,0,0.08);
   --field-bg:    linear-gradient(180deg, #f1f1f1 0%, #ffffff 40%);
@@ -2607,6 +2618,7 @@ body { font-size: 14px; line-height: 1.5; font-feature-settings: normal; backgro
 }
 :root:not([data-theme="light"]) {
   --surf-grad:   linear-gradient(180deg, #202020 0%, #151515 100%);
+  --surf-top:    #1f1f1f;
   --surf-edge:   #333333;
   --surf-shadow: inset 0 1px 0 rgba(255,255,255,0.07), 0 1px 2px rgba(0,0,0,0.5);
   --field-bg:    linear-gradient(180deg, #0b0b0b 0%, #131313 100%);
@@ -2616,7 +2628,7 @@ body { font-size: 14px; line-height: 1.5; font-feature-settings: normal; backgro
 
 /* panels & cards */
 .game-card, .tool-card, .shop-item, .sg-card, .feature-card, .add-panel, .profile-card, .trend-card,
-.chat-panel, .customize-panel, .ring-studio-panel, .admin-section, .overseer-box, .poll-admin-item,
+.customize-panel, .ring-studio-panel, .admin-section, .overseer-box, .poll-admin-item,
 :root:not([data-theme="light"]) .game-card, :root:not([data-theme="light"]) .tool-card,
 :root:not([data-theme="light"]) .shop-item, :root:not([data-theme="light"]) .sg-card,
 :root:not([data-theme="light"]) .feature-card, :root:not([data-theme="light"]) .add-panel {

@@ -9,7 +9,7 @@ let CURRENT_USER = null; // { username, isAdmin } | null
 
 // Name color by tier, highest wins: Tier 3 (red, owner-granted) beats
 // Tier 1 (blue, granted by Tier 3) beats Tier 2 (yellow, cosmetic-only,
-// unlocked with the Admin Panel password box). Takes either a profile-
+// claimed with the Admin Panel button). Takes either a profile-
 // shaped object (isTier3/isTier1/isTier2) or a comment-shaped one
 // (authorIsTier3/authorIsTier1/authorIsTier2).
 function sealTierClassFor(obj) {
@@ -311,16 +311,14 @@ function ensureSettingsButton() {
 // ── ADMIN PANEL (global banner + update popup) ────────────────────
 // Visible to any admin who can open the Admin Panel (Tier 1 or Tier 3) —
 // Tier 2 carries no permissions of its own, it's just a name color, so
-// there's no reason to gate who can attempt the password.
-async function submitTier2Password() {
-  const input = $('tier2-password');
+// there's no password: any signed-in user can claim it with one click.
+async function claimTier2() {
   const status = $('tier2-status');
   status.classList.remove('hidden');
-  status.textContent = 'Checking…';
+  status.textContent = 'Working…';
   try {
-    await API.unlockTier2(input.value);
-    status.textContent = 'Unlocked — your name is now yellow site-wide.';
-    input.value = '';
+    await API.unlockTier2();
+    status.textContent = 'Done — your name is now yellow site-wide.';
     if (CURRENT_USER) CURRENT_USER.isTier2 = true;
     refreshUI();
   } catch (ex) {
@@ -328,22 +326,20 @@ async function submitTier2Password() {
   }
 }
 function setupTier2Box() {
-  if ($('tier2-password')) return;
+  if ($('tier2-claim-btn')) return;
   const heading = document.querySelector('#admin-overlay h2');
   if (!heading) return;
   const wrap = document.createElement('div');
   wrap.innerHTML =
     '<div class="admin-divider"></div>' +
     '<label class="field-label">Tier 2</label>' +
-    '<p class="modal-subtitle" style="margin-bottom:12px;">Cosmetic only — no features, just a yellow name. Know the password?</p>' +
+    '<p class="modal-subtitle" style="margin-bottom:12px;">Cosmetic only — no features, just a yellow name.</p>' +
     '<div class="banner-row">' +
-    '<input type="password" id="tier2-password" placeholder="Password" style="flex:1">' +
-    '<button class="btn-primary" style="width:auto;" id="tier2-submit-btn">Submit</button>' +
+    '<button class="btn-primary" style="width:auto;" id="tier2-claim-btn">Get Tier 2</button>' +
     '</div>' +
     '<p class="admin-hint hidden" id="tier2-status"></p>';
   heading.closest('.modal').appendChild(wrap); // position is decided by organizeAdminPanel()
-  $('tier2-submit-btn').addEventListener('click', submitTier2Password);
-  $('tier2-password').addEventListener('keydown', e => { if (e.key === 'Enter') submitTier2Password(); });
+  $('tier2-claim-btn').addEventListener('click', claimTier2);
 }
 
 // ── ADMIN PANEL ORGANIZER ─────────────────────────────────────────
@@ -370,9 +366,7 @@ const ADMIN_SECTIONS = [
   { re: /^ring upload/i,          g: 't1', kw: 'shop rings grant access publish' },
   { re: /^image perms/i,          g: 't1', kw: 'gif images upload chat grant access' },
   { re: /^add game/i,             g: 't1', kw: 'zip upload folder thumbnail files games tools' },
-  { re: /^data backup/i,          g: 't1', kw: 'restore download json save' },
-  { re: /^export full site/i,     g: 't1', kw: 'zip migrate download host' },
-  { re: /^tier 2$/i,              g: 't2', kw: 'password yellow name color cosmetic' },
+  { re: /^tier 2$/i,              g: 't2', kw: 'yellow name color cosmetic' },
   { re: /^user management/i,      g: 't3', kw: 'ban suspend mute escalate password logout users accounts moderate jail' },
   { re: /^tier 1 admins/i,        g: 't3', kw: 'grant revoke admin promote' },
   { re: /^give seals/i,           g: 't3', kw: 'currency coins balance money add' },
@@ -385,7 +379,9 @@ const ADMIN_SECTIONS = [
   { re: /^frontman\W+revoke seals/i, g: 't6', kw: 'take remove currency coins balance money deduct' },
   { re: /^frontman\W+tier 4/i,      g: 't6', kw: 'grant revoke admin promote senior' },
   { re: /^frontman\W+overseers/i,   g: 't6', kw: 'grant revoke admin promote owner' },
-  { re: /^frontman\W+chat monitor/i, g: 't6', kw: 'messages dm read view rooms conversations' }
+  { re: /^frontman\W+chat monitor/i, g: 't6', kw: 'messages dm read view rooms conversations' },
+  { re: /^data backup/i,          g: 't6', kw: 'restore download json save database db' },
+  { re: /^export full site/i,     g: 't6', kw: 'zip migrate download host database db' }
 ];
 let ADMIN_ACTIVE_TAB = 'all';
 

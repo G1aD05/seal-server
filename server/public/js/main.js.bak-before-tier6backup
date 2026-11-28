@@ -3229,6 +3229,7 @@ function setupTier4Tools() {
     '<button class="btn-primary" style="width:auto;" id="ip-ban-add-btn">Ban</button>' +
     '</div>' +
     '<p class="form-error hidden" id="ip-ban-error" style="margin-bottom:10px;"></p>' +
+    '<div class="banner-row" style="margin-bottom:10px;"><button class="chip-btn" id="ip-debug-btn" type="button">Check detected IP</button></div>' +
     '<div id="ip-bans-list" class="granted-user-list"></div>' +
     '<div class="admin-divider"></div>' +
     '<label class="field-label">Audit Log</label>' +
@@ -3247,6 +3248,12 @@ function setupTier4Tools() {
   $('tier3-grant-btn').addEventListener('click', grantTier3Admin);
   $('tier3-grant-username').addEventListener('keydown', e => { if (e.key === 'Enter') grantTier3Admin(); });
   $('ip-ban-add-btn').addEventListener('click', addManualIpBan);
+  $('ip-debug-btn').addEventListener('click', async () => {
+    try {
+      const d = await API.getIpDebug();
+      alert('What the server sees for your request:\n\n' + Object.entries(d).map(([k, v]) => k + ': ' + (v === null ? '(none)' : v)).join('\n'));
+    } catch (ex) { alert(ex.message); }
+  });
   $('ip-ban-address').addEventListener('keydown', e => { if (e.key === 'Enter') addManualIpBan(); });
   $('audit-log-refresh').addEventListener('click', refreshAuditLog);
   let auditTimer = null;

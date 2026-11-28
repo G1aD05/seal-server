@@ -290,8 +290,8 @@ const API = {
   },
   resetCustomize() { return this._req('/api/customize/reset', { method: 'POST' }); },
 
-  // ── Tier 2 (cosmetic only — password box in the Admin Panel) ──────
-  unlockTier2(password) { return this._req('/api/admin/tier2', { method: 'POST', body: JSON.stringify({ password }) }); },
+  // ── Tier 2 (cosmetic only — one-click unlock in the Admin Panel) ──
+  unlockTier2() { return this._req('/api/admin/tier2', { method: 'POST' }); },
 
   // ── User Management (Tier 3 only) ─────────────────────────────────
   getAdminUsers() { return this._req('/api/admin/users'); },
