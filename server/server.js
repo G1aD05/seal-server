@@ -1125,6 +1125,10 @@ function requestIp(req) { return normalizeIp(req && req.ip); }
 // For the raw Node requests Socket.IO hands us (no Express req.ip there). Same hop counting as Express's
 // "trust proxy = N": the client is the Nth address from the right of [X-Forwarded-For..., socket address].
 function rawRequestIp(req) {
+  if (CLIENT_IP_HEADER) {
+    const viaHeader = normalizeIp(String((req.headers && req.headers[CLIENT_IP_HEADER]) || '').split(',')[0].trim());
+    if (viaHeader) return viaHeader;
+  }
   const xff = String((req.headers && req.headers['x-forwarded-for']) || '').split(',').map(x => x.trim()).filter(Boolean);
   const addrs = [...xff, (req.socket && req.socket.remoteAddress) || ''];
   return normalizeIp(addrs[Math.max(0, addrs.length - 1 - TRUST_PROXY_HOPS)]);
@@ -1263,6 +1267,18 @@ const app = express();
 const _hops = parseInt(process.env.TRUST_PROXY_HOPS, 10);
 const TRUST_PROXY_HOPS = Number.isInteger(_hops) && _hops >= 0 ? _hops : 1;
 app.set('trust proxy', TRUST_PROXY_HOPS); // needed for secure cookies (and req.ip) behind Render's proxy
+// If req.ip turns out to be a proxy's address anyway (Render's internal 10.x hop, say), name a header that
+// carries the real visitor IP, e.g. CLIENT_IP_HEADER=cf-connecting-ip. Only set it when every request really
+// passes through the proxy that writes that header (on Render it's Cloudflare), since anyone could forge it
+// by talking to the server some other way. When the header is missing or isn't an IP we fall back to req.ip.
+const CLIENT_IP_HEADER = String(process.env.CLIENT_IP_HEADER || '').trim().toLowerCase();
+app.use((req, res, next) => {
+  if (CLIENT_IP_HEADER) {
+    const raw = String(req.headers[CLIENT_IP_HEADER] || '').split(',')[0].trim();
+    if (normalizeIp(raw)) Object.defineProperty(req, 'ip', { value: raw, configurable: true, enumerable: true, writable: true });
+  }
+  next();
+});
 // Health check for Render (Settings -> Health Checks -> path /healthz). Registered before the
 // session and maintenance middleware on purpose: during maintenance every other page answers 503,
 // and Render restarts a service whose health check path keeps failing.
@@ -3802,6 +3818,23 @@ app.delete('/api/admin/device-bans/:batch', requireTier4, (req, res) => {
   audit(db, req.session.user, 'device-unban', hit[0].username, `${hit.filter(b => b.kind === 'id').length} device(s)`);
   writeDB(db);
   res.json({ ok: true });
+});
+
+// Tier 4: what the server sees for YOUR request, so you can tell which header carries the real IP.
+app.get('/api/admin/ip-debug', requireTier4, (req, res) => {
+  const h = req.headers || {};
+  const seen = requestIp(req);
+  res.json({
+    detectedIp: req.ip || null,
+    detectedIsPrivate: !!(seen && seen.private),
+    socketAddress: (req.socket && req.socket.remoteAddress) || null,
+    xForwardedFor: h['x-forwarded-for'] || null,
+    cfConnectingIp: h['cf-connecting-ip'] || null,
+    trueClientIp: h['true-client-ip'] || null,
+    xRealIp: h['x-real-ip'] || null,
+    trustProxyHops: TRUST_PROXY_HOPS,
+    clientIpHeader: CLIENT_IP_HEADER || null
+  });
 });
 
 // Tier 4: the address an account was created from (accounts made before this was added have none).

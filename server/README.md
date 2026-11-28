@@ -479,3 +479,4 @@ address directly and lift bans. A banned IP can't load pages or call the API, si
   Ban IP toast lists other accounts seen on the same IPs. VPNs and network changes get around it.
 - Device bans are separate: they use a browser-stored ID (`X-Device-Id`), not a hardware ID.
 - Registration also logs the full address the account was created from. Tier 4 can see it with **Signup IP** on the account row. Accounts created before this was added have none.
+- If the server logs a private address like `10.x` for visitors, it is seeing Render's internal proxy. Use **Check detected IP** in the IP Bans section to see the headers it receives, then either raise `TRUST_PROXY_HOPS` or set **`CLIENT_IP_HEADER`** (e.g. `cf-connecting-ip`) to the header that holds the real visitor IP. Don't rely on IP bans until the detected IP is yours.
