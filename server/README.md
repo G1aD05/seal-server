@@ -481,6 +481,13 @@ address directly and lift bans. A banned IP can't load pages or call the API, si
 - **`TRUST_PROXY_HOPS`** (default `1`, which is right for Render alone) is how many reverse proxies sit in
   front of the server. If you add another in front of Render (e.g. Cloudflare proxying the API domain), set
   it to `2`, otherwise every visitor looks like the proxy.
+- **Behind the Cloudflare Worker (`server/worker`)** the server would only ever see Cloudflare/Render's own
+  address. The Worker therefore sends the visitor's real IP in `X-Seal-Client-IP`, and the server trusts it
+  only when `X-Seal-Proxy-Secret` equals the **`PROXY_SECRET`** env var (so nobody can fake it by hitting
+  the Render URL directly). Setup: pick a long random string, set it as `PROXY_SECRET` on **every** server
+  (Render env vars) and on the Worker (`cd server/worker && npx wrangler secret put PROXY_SECRET`), then
+  redeploy both. Without `PROXY_SECRET` the header is ignored. Use **Check detected IP** to confirm:
+  `proxySecretMatched` should be `true` and `detectedIp` should be your own address.
 - Shared networks (schools, households, mobile carriers) share one IP, so a ban hits everyone on it. The
   Ban IP toast lists other accounts seen on the same IPs. VPNs and network changes get around it.
 - Device bans are separate: they use a browser-stored ID (`X-Device-Id`), not a hardware ID.

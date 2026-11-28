@@ -1127,9 +1127,27 @@ function normalizeIp(raw) {
   return { h: crypto.createHash('sha256').update('seal-ip-' + key).digest('hex').slice(0, 40), mask, private: priv };
 }
 function requestIp(req) { return normalizeIp(req && req.ip); }
+// The Cloudflare Worker in front of this server (server/worker) passes the visitor's real address in
+// X-Seal-Client-IP, together with X-Seal-Proxy-Secret. We only believe it when that secret equals our
+// PROXY_SECRET env var, because the Render URL is public and anybody could send the header themselves.
+// Returns the address string, or null when there is no secret configured / it doesn't match / no valid IP.
+const PROXY_SECRET = String(process.env.PROXY_SECRET || '');
+function hasValidProxySecret(req) {
+  if (!PROXY_SECRET) return false;
+  const sent = Buffer.from(String((req && req.headers && req.headers['x-seal-proxy-secret']) || ''));
+  const want = Buffer.from(PROXY_SECRET);
+  return sent.length === want.length && crypto.timingSafeEqual(sent, want);
+}
+function proxiedClientIp(req) {
+  if (!hasValidProxySecret(req)) return null;
+  const raw = String(req.headers['x-seal-client-ip'] || '').split(',')[0].trim();
+  return normalizeIp(raw) ? raw : null;
+}
 // For the raw Node requests Socket.IO hands us (no Express req.ip there). Same hop counting as Express's
 // "trust proxy = N": the client is the Nth address from the right of [X-Forwarded-For..., socket address].
 function rawRequestIp(req) {
+  const proxied = proxiedClientIp(req);
+  if (proxied) return normalizeIp(proxied);
   if (CLIENT_IP_HEADER) {
     const viaHeader = normalizeIp(String((req.headers && req.headers[CLIENT_IP_HEADER]) || '').split(',')[0].trim());
     if (viaHeader) return viaHeader;
@@ -1280,10 +1298,10 @@ app.set('trust proxy', TRUST_PROXY_HOPS); // needed for secure cookies (and req.
 // by talking to the server some other way. When the header is missing or isn't an IP we fall back to req.ip.
 const CLIENT_IP_HEADER = String(process.env.CLIENT_IP_HEADER || '').trim().toLowerCase();
 app.use((req, res, next) => {
-  if (CLIENT_IP_HEADER) {
-    const raw = String(req.headers[CLIENT_IP_HEADER] || '').split(',')[0].trim();
-    if (normalizeIp(raw)) Object.defineProperty(req, 'ip', { value: raw, configurable: true, enumerable: true, writable: true });
-  }
+  // The Worker's signed header wins (see proxiedClientIp), then the optional CLIENT_IP_HEADER.
+  const raw = proxiedClientIp(req) ||
+    (CLIENT_IP_HEADER ? String(req.headers[CLIENT_IP_HEADER] || '').split(',')[0].trim() : '');
+  if (raw && normalizeIp(raw)) Object.defineProperty(req, 'ip', { value: raw, configurable: true, enumerable: true, writable: true });
   next();
 });
 // Health check for Render (Settings -> Health Checks -> path /healthz). Registered before the
@@ -4008,6 +4026,9 @@ app.get('/api/admin/ip-debug', requireTier4, (req, res) => {
     cfConnectingIp: h['cf-connecting-ip'] || null,
     trueClientIp: h['true-client-ip'] || null,
     xRealIp: h['x-real-ip'] || null,
+    xSealClientIp: h['x-seal-client-ip'] || null,
+    proxySecretConfigured: !!PROXY_SECRET,
+    proxySecretMatched: hasValidProxySecret(req),
     trustProxyHops: TRUST_PROXY_HOPS,
     clientIpHeader: CLIENT_IP_HEADER || null
   });
