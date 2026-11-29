@@ -24,6 +24,8 @@ const http = require('http');
 const os = require('os');
 const market = require('./market');
 const adminAbuse = require('./admin-abuse');
+const tier7 = require('./tier7');
+let tier7Hub = null; // set when the Severity routes are mounted (see below)
 const mountWorlds = require('./worlds');
 const { attachScreenLink } = require('./screenlink-server');
 
@@ -243,7 +245,7 @@ const OVERSEER_USERNAMES_ENV = process.env.OVERSEER_USERNAMES || '';
 // separated, or data/tier6.json). Never grantable in-app. Right now its only
 // extra power is the ScreenLink page; it's a superset of Overseer.
 const TIER6_USERNAMES_ENV = process.env.TIER6_USERNAMES || '';
-// Tier 7 (shown as "Administrator+") is the top tier, above Frontman (TIER7_USERNAMES,
+// Tier 7 (shown as "Severity") is the top tier, above Frontman (TIER7_USERNAMES,
 // comma-separated, or data/tier7.json). Never grantable in-app. It is a superset
 // of Frontman and is the only tier that can grant/revoke Frontman in-app.
 const TIER7_USERNAMES_ENV = process.env.TIER7_USERNAMES || '';
@@ -893,7 +895,7 @@ async function initStorage() {
     ? TIER7_USERNAMES_ENV.split(',').map(s => s.trim()).filter(Boolean)
     : JSON.parse(fs.readFileSync(TIER7_PATH, 'utf8'));
   if (!CACHED_TIER7.length) {
-    console.warn('No Tier 7 (Administrator+) configured (TIER7_USERNAMES / data/tier7.json) \u2014 nobody can grant or revoke Frontman in-app.');
+    console.warn('No Tier 7 (Severity) configured (TIER7_USERNAMES / data/tier7.json) \u2014 nobody can grant or revoke Frontman in-app.');
   }
 }
 
@@ -955,13 +957,15 @@ function isTier6(username) {
   if (isTier7(username)) return true;
   const lower = username.toLowerCase();
   if ((CACHED_TIER6 || []).some(a => a.toLowerCase() === lower)) return true;
-  // Frontman can also be granted in-app by an Administrator+ (db.frontmanAdmins). Read
+  // Frontman can also be granted in-app by a Severity (db.frontmanAdmins). Read
   // the cache directly, not readDB(), for the same recursion-safety reason as
   // isOverseer().
   const db = CACHED_DB;
-  return !!db && (db.frontmanAdmins || []).some(u => u.toLowerCase() === lower);
+  if (!db) return false;
+  // Also true while a temporary Frontman grant (Severity) hasn't run out.
+  return (db.frontmanAdmins || []).some(u => u.toLowerCase() === lower) || tier7.isTempFrontman(db, username);
 }
-// Tier 7 ("Administrator+") sits above Frontman and is a superset of it. It is only ever
+// Tier 7 ("Severity") sits above Frontman and is a superset of it. It is only ever
 // set by whoever controls the deployment (TIER7_USERNAMES / data/tier7.json),
 // never in-app, so nobody can promote themselves into it.
 function isTier7(username) {
@@ -1493,11 +1497,15 @@ function broadcastBanner(banner) {
 // between two people from reaching anyone else's open stream — there is
 // no global "everyone" set anymore.
 const chatClients = new Map(); // roomId -> Set<res>
-function broadcastChat(roomId, event, payload) {
+function broadcastChat(roomId, event, payload, onlyUser) {
   const subscribers = chatClients.get(roomId);
   if (!subscribers) return;
   const line = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
-  for (const res of subscribers) res.write(line);
+  for (const res of subscribers) {
+    // A shadow-muted person's messages go to their own streams only (onlyUser).
+    if (onlyUser && !(res.sealUser && res.sealUser.toLowerCase() === String(onlyUser).toLowerCase())) continue;
+    res.write(line);
+  }
 }
 const lastMessageAt = new Map(); // username -> timestamp, simple per-user rate limit
 
@@ -1633,7 +1641,7 @@ function requireTier6(req, res, next) {
 }
 function requireTier7(req, res, next) {
   if (!req.session.user || !isTier7(req.session.user)) {
-    return res.status(403).json({ error: 'Administrator+ only.' });
+    return res.status(403).json({ error: 'Severity only.' });
   }
   requireLogin(req, res, next);
 }
@@ -1667,6 +1675,9 @@ app.post('/api/register', (req, res) => {
 
   const db = readDB();
   const key = username.toLowerCase();
+  // Signup Lock (Severity): new accounts are paused. Staff names set by the site owner still get in.
+  const signupLocked = tier7.signupLockError(db, Date.now());
+  if (signupLocked && !isTier3(username) && !isTier7(username)) return res.status(403).json({ error: signupLocked, signupLocked: true });
   if (db.users[key]) return res.status(409).json({ error: 'Username already taken.' });
   const dev = requestDevice(req);
   const devBan = deviceBanFor(db, dev, username); // staff names are exempt, like at login
@@ -2045,9 +2056,12 @@ function chatRoomAccessError(db, roomId, username) {
 
 // ── rooms ─────────────────────────────────────────────────────────
 app.get('/api/chat/rooms', (req, res) => {
-  res.json((readDB().chatRooms || []).map(r => ({
-    id: r.id, name: r.name, createdBy: r.createdBy, createdAt: r.createdAt
-  })));
+  const db = readDB();
+  const now = Date.now();
+  res.json((db.chatRooms || []).map(r => {
+    const rule = tier7.roomRule(db, r.id, now); // Slow Mode / Chat Freeze, so the chat page can say so
+    return { id: r.id, name: r.name, createdBy: r.createdBy, createdAt: r.createdAt, slowSeconds: rule.slowSeconds, frozenFor: rule.frozenFor };
+  }));
 });
 
 app.post('/api/chat/rooms', requireLogin, (req, res) => {
@@ -2089,7 +2103,8 @@ app.get('/api/chat/messages', (req, res) => {
   const roomId = req.query.room || 'general';
   const denied = chatRoomAccessError(db, roomId, req.session.user);
   if (denied) return res.status(denied.status).json({ error: denied.error });
-  res.json((db.chat || []).filter(m => m.roomId === roomId));
+  // Shadow-muted people's messages are only returned to themselves.
+  res.json((db.chat || []).filter(m => m.roomId === roomId && tier7.canSeeMessage(m, req.session.user)).map(tier7.publicMessage));
 });
 
 // Only counts a mention as real if it matches an actual username — so
@@ -2199,6 +2214,10 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
     }
   }
 
+  // Chat Freeze / Slow Mode (Severity). Staff (Tier 3 and up) can always talk.
+  const gate = tier7.chatGate(db, roomId, req.session.user, isTier3(req.session.user), Date.now());
+  if (gate) return res.status(gate.status).json({ error: gate.error });
+
   const now = Date.now();
   const last = lastMessageAt.get(req.session.user) || 0;
   if (now - last < CHAT_RATE_LIMIT_MS) return res.status(429).json({ error: 'Slow down a little.' });
@@ -2215,7 +2234,9 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
   }
 
   const senderProfile = publicProfile(record, db);
-  const mentions = extractMentions(text, db, req.session.user);
+  // Shadow Mute (Severity): the sender sees their message, nobody else does, and nobody is pinged by it.
+  const shadow = tier7.isShadowMuted(db, req.session.user, now);
+  const mentions = shadow ? [] : extractMentions(text, db, req.session.user);
   const message = {
     id: crypto.randomUUID(),
     roomId,
@@ -2240,6 +2261,7 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
     reactions: {},
     ts: now
   };
+  if (shadow) message.shadow = true;
 
   record.stats.chatMessageCount += 1;
   checkBadges(record);
@@ -2250,7 +2272,7 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
     // thread right now.
     const other = dmParticipants(roomId).find(u => u !== req.session.user.toLowerCase());
     const otherRecord = db.users[other];
-    if (otherRecord) {
+    if (otherRecord && !shadow) {
       const excerpt = !text ? '[image]' : (text.length > 80 ? text.slice(0, 80) + '\u2026' : text);
       addNotification(otherRecord, `${req.session.user} sent you a DM: \u201c${excerpt}\u201d`);
       // Live pop-up (same channel as the incoming-sound prompt).
@@ -2274,10 +2296,16 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
   db.chat = db.chat || [];
   db.chat.push(message);
   trimRoomHistory(db, roomId);
+  // Trivia Round (Severity): the first correct answer in a public room wins.
+  const triviaWin = !shadow && !isDmRoom(roomId) && text ? tier7.checkTrivia(db, record, text, now, ledger, addNotification) : null;
   writeDB(db);
+  tier7.noteChatSent(roomId, req.session.user, now);
 
-  broadcastChat(roomId, 'message', message);
-  res.status(201).json(message);
+  broadcastChat(roomId, 'message', tier7.publicMessage(message), shadow ? req.session.user : undefined);
+  if (triviaWin && tier7Hub) {
+    tier7Hub.broadcast({ kind: 'trivia-end', id: triviaWin.id, winner: triviaWin.winner, amount: triviaWin.amount, answer: triviaWin.display, text: `${triviaWin.winner} answered \u201c${triviaWin.display}\u201d and won ${triviaWin.amount} Seals!` });
+  }
+  res.status(201).json(tier7.publicMessage(message));
 });
 
 // ── Typing indicators ─────────────────────────────────────────────
@@ -2317,7 +2345,7 @@ app.post('/api/chat/typing', requireLogin, (req, res) => {
   } else {
     lastTypingAt.delete(key);
   }
-  broadcastChat(roomId, 'typing', { username: req.session.user, typing });
+  if (!tier7.isShadowMuted(db, req.session.user, now)) broadcastChat(roomId, 'typing', { username: req.session.user, typing });
   res.json({ ok: true });
 });
 
@@ -2349,7 +2377,7 @@ app.post('/api/chat/messages/:id/react', requireLogin, (req, res) => {
   if (i >= 0) list.splice(i, 1); else list.push(me);
   if (!list.length) delete msg.reactions[emoji];
   writeDB(db);
-  broadcastChat(msg.roomId, 'reaction', { id: msg.id, reactions: msg.reactions });
+  broadcastChat(msg.roomId, 'reaction', { id: msg.id, reactions: msg.reactions }, msg.shadow ? msg.username : undefined);
   res.json({ ok: true, reactions: msg.reactions });
 });
 
@@ -2370,8 +2398,8 @@ app.put('/api/chat/messages/:id', requireLogin, (req, res) => {
   msg.mentions = extractMentions(text, db, req.session.user); // no new pings on edit — recomputed for highlighting only
   msg.edited = true;
   writeDB(db);
-  broadcastChat(msg.roomId, 'edit', { id: msg.id, text: msg.text, mentions: msg.mentions });
-  res.json({ ok: true, message: msg });
+  broadcastChat(msg.roomId, 'edit', { id: msg.id, text: msg.text, mentions: msg.mentions }, msg.shadow ? msg.username : undefined);
+  res.json({ ok: true, message: tier7.publicMessage(msg) });
 });
 
 // ── Pinned messages ───────────────────────────────────────────────
@@ -2415,7 +2443,7 @@ app.post('/api/chat/messages/:id/pin', requireLogin, (req, res) => {
     return res.json({ ok: true, pinned: msg.pinned || null }); // already in the requested state
   }
   writeDB(db);
-  broadcastChat(msg.roomId, 'pin', { id: msg.id, pinned: msg.pinned || null });
+  broadcastChat(msg.roomId, 'pin', { id: msg.id, pinned: msg.pinned || null }, msg.shadow ? msg.username : undefined);
   res.json({ ok: true, pinned: msg.pinned || null });
 });
 
@@ -2571,6 +2599,7 @@ app.get('/api/chat/stream', (req, res) => {
     'Connection': 'keep-alive'
   });
   res.write(': connected\n\n');
+  res.sealUser = req.session.user || null; // lets broadcastChat() deliver a shadow-muted person's messages to them alone
 
   if (!chatClients.has(roomId)) chatClients.set(roomId, new Set());
   chatClients.get(roomId).add(res);
@@ -2745,6 +2774,10 @@ app.get('/api/events', (req, res) => {
   popup.write(`data: ${JSON.stringify(db.popup)}\n\n`);
   customize.write(`data: ${JSON.stringify(db.customize)}\n\n`);
   bannerClients.add(banner); popupClients.add(popup); customizeClients.add(customize);
+  // Severity events and site effects (theme, crown, sale...) go to everyone, signed in or not.
+  const t7 = named('tier7');
+  tier7.addClient(t7);
+  if (tier7Hub) t7.write(`data: ${JSON.stringify({ kind: 'effects', effects: tier7Hub.snapshot(db) })}\n\n`);
   const user = softLoginUser(req);
   if (user) {
     res.write('event: ready\ndata: {"signedIn":true}\n\n');
@@ -2755,6 +2788,7 @@ app.get('/api/events', (req, res) => {
   req.on('close', () => {
     clearInterval(keepAlive);
     bannerClients.delete(banner); popupClients.delete(popup); customizeClients.delete(customize);
+    tier7.removeClient(t7);
     if (user) {
       const set = notifyClients.get(user);
       if (set) { set.delete(res); if (set.size === 0) notifyClients.delete(user); }
@@ -2763,7 +2797,14 @@ app.get('/api/events', (req, res) => {
 });
 
 app.get('/api/presence/online', requireLogin, (req, res) => {
-  res.json([...notifyClients.keys()].filter(u => u !== req.session.user));
+  // Ghost Mode (Severity) hides a Severity from this list; other Severity accounts still see them.
+  const db = readDB();
+  const viewerSeesGhosts = isTier7(req.session.user);
+  res.json([...notifyClients.keys()].filter(u => {
+    if (u === req.session.user) return false;
+    const rec = db.users[String(u).toLowerCase()];
+    return viewerSeesGhosts || !(rec && rec.ghost);
+  }));
 });
 
 // ── GIF picker (search proxy) ───────────────────────────────────────
@@ -3349,47 +3390,20 @@ makeFrontmanGrantRoutes('/api/frontman/overseers', 'overseerAdmins', 'Overseer',
   lower => (CACHED_OVERSEER || []).some(a => a.toLowerCase() === lower),
   u => isOverseer(u));
 
-// ── Administrator+ (Tier 7): grant/revoke Frontman in-app ────────────────────
-// Only an Administrator+ can do this. Accounts in TIER6_USERNAMES / tier6.json are fixed
-// by whoever controls the deployment and can't be removed from here, and an
-// Administrator+ account can't be touched (they come from TIER7_USERNAMES only).
-// Every grant and revoke is written to the audit log.
-function frontmanListPayload(db) {
-  return { granted: db.frontmanAdmins || [], configured: CACHED_TIER6 || [] };
-}
-app.get('/api/owner/frontmen', requireTier7, (req, res) => {
-  res.json(frontmanListPayload(readDB()));
-});
-app.post('/api/owner/frontmen', requireTier7, (req, res) => {
-  const { username } = req.body || {};
-  if (!username || !String(username).trim()) return res.status(400).json({ error: 'Username is required.' });
-  const db = readDB();
-  const record = db.users[String(username).trim().toLowerCase()];
-  if (!record) return res.status(404).json({ error: 'No account with that username exists.' });
-  if (isTier6(record.username)) return res.status(400).json({ error: 'That account already has Frontman or higher.' });
-  const lower = record.username.toLowerCase();
-  db.frontmanAdmins = db.frontmanAdmins || [];
-  if (!db.frontmanAdmins.some(u => u.toLowerCase() === lower)) {
-    db.frontmanAdmins.push(record.username);
-    audit(db, req.session.user, 'grant-frontman', record.username, 'by Administrator+');
-    writeDB(db);
-  }
-  res.status(201).json(frontmanListPayload(db));
-});
-app.delete('/api/owner/frontmen/:username', requireTier7, (req, res) => {
-  const db = readDB();
-  const lower = String(req.params.username).toLowerCase();
-  const before = (db.frontmanAdmins || []).length;
-  db.frontmanAdmins = (db.frontmanAdmins || []).filter(u => u.toLowerCase() !== lower);
-  if (db.frontmanAdmins.length === before) {
-    if ((CACHED_TIER6 || []).some(a => a.toLowerCase() === lower)) {
-      return res.status(400).json({ error: 'That Frontman is set by the site owner (env var / data file) \u2014 remove them there.' });
-    }
-    return res.status(404).json({ error: 'That account was not granted Frontman here.' });
-  }
-  audit(db, req.session.user, 'revoke-frontman', req.params.username, 'by Administrator+');
-  writeDB(db);
-  res.json(frontmanListPayload(db));
+// ── Severity (Tier 7) ──────────────────────────────────────────────────
+// Grant / revoke / temporary Frontman, live events (Treasure Chest, Trivia, Market Crash and Boom, Shop
+// Sale, Bounty, Crown, Theme Takeover), moderation (Shadow Mute, Slow Mode, Chat Freeze, Signup Lock,
+// Audit Log Undo) and quality of life (Ghost Mode, Scheduled Events, Game Spotlight). All of it lives in
+// tier7.js; this just hands it the pieces of the server it needs. Accounts in TIER6_USERNAMES / tier6.json
+// are fixed by whoever controls the deployment and can't be removed from there, and a Severity
+// account can't be touched (they come from TIER7_USERNAMES only). Everything is written to the audit log.
+tier7Hub = tier7.mount(app, {
+  readDB, writeDB, requireTier7, requireLogin, audit, ledger, addNotification, sendToUser,
+  isOnline: name => { const l = String(name).toLowerCase(); return [...notifyClients.keys()].some(k => String(k).toLowerCase() === l); },
+  onlineNames: () => [...notifyClients.keys()],
+  isTier6, isTier7, isJailed, accountBlockReason, adminAbuse, fireAbuse,
+  configuredFrontmen: () => CACHED_TIER6 || [],
+  isReady: () => !!CACHED_DB
 });
 
 // Take Seals away from an account (the counterpart of /api/admin/give-seals).
@@ -3525,26 +3539,30 @@ app.get('/api/admin-abuse/boost', requireLogin, (req, res) => {
   res.json({ boost: adminAbuse.boostView(adminAbuse.activeBoost(readDB().adminAbuse, now), now) });
 });
 
-app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
-  const parsed = adminAbuse.parseEvent(req.body);
-  if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+// Runs one admin abuse event for everyone online. Used by the Frontman route below and by Scheduled
+// Events (Severity). It changes db and pushes to the players, but does not save: the caller does writeDB().
+function fireAbuse(db, actor, body, opts) {
+  opts = opts || {};
+  const parsed = adminAbuse.parseEvent(body);
+  if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
   const ev = parsed.event;
-  const db = readDB();
   const state = adminAbuse.getState(db);
   const now = Date.now();
-  const wait = adminAbuse.cooldownLeft(state, now);
-  if (wait > 0) {
-    return res.status(429).json({ error: `Easy — wait ${Math.ceil(wait / 1000)}s before the next event.`, cooldownMs: wait });
+  if (!opts.scheduled) {
+    const wait = adminAbuse.cooldownLeft(state, now);
+    if (wait > 0) {
+      return { ok: false, status: 429, error: `Easy \u2014 wait ${Math.ceil(wait / 1000)}s before the next event.`, cooldownMs: wait };
+    }
   }
 
-  const actor = req.session.user;
   const recipients = abuseRecipients(db);
-  if (!recipients.length) return res.status(409).json({ error: 'Nobody is online to receive it.' });
+  if (!recipients.length) return { ok: false, status: 409, error: 'Nobody is online to receive it.' };
 
   const id = crypto.randomUUID();
   const label = adminAbuse.EVENTS[ev.type].label;
   const awards = new Map(); // lowercase username -> Seals received
-  const base = { id, kind: ev.type, title: label, by: actor, text: ev.message };
+  const by = opts.scheduled ? `${opts.scheduledBy || 'a Severity'} (scheduled)` : actor;
+  const base = { id, kind: ev.type, title: label, by, text: ev.message };
   let detail = '';
   let winner = null;
   let minted = 0;
@@ -3553,7 +3571,7 @@ app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
     for (const { rec } of recipients) {
       rec.seals = round2(rec.seals + ev.amount);
       awards.set(rec.username.toLowerCase(), ev.amount);
-      addNotification(rec, `Seal Rain — +${ev.amount} Seal${ev.amount === 1 ? '' : 's'}`);
+      addNotification(rec, `Seal Rain \u2014 +${ev.amount} Seal${ev.amount === 1 ? '' : 's'}`);
       minted += ev.amount;
     }
     base.text = ev.message || `It's raining Seals! +${ev.amount} for everyone online.`;
@@ -3561,18 +3579,18 @@ app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
   } else if (ev.type === 'jackpot') {
     const pool = recipients.filter(r => r.rec.username.toLowerCase() !== actor.toLowerCase());
     const pick = adminAbuse.pickWinner(pool);
-    if (!pick) return res.status(409).json({ error: 'Nobody else is online to win it.' });
+    if (!pick) return { ok: false, status: 409, error: 'Nobody else is online to win it.' };
     winner = pick.rec.username;
     pick.rec.seals = round2(pick.rec.seals + ev.amount);
     awards.set(winner.toLowerCase(), ev.amount);
-    addNotification(pick.rec, `Jackpot — you won ${ev.amount} Seals!`);
+    addNotification(pick.rec, `Jackpot \u2014 you won ${ev.amount} Seals!`);
     minted = ev.amount;
     base.winner = winner;
     base.text = ev.message || `${winner} hit the jackpot and won ${ev.amount} Seals!`;
     detail = `${winner} won ${ev.amount}`;
   } else if (ev.type === 'double-seals') {
     if (adminAbuse.activeBoost(state, now)) {
-      return res.status(409).json({ error: 'A Lucky Hour is already running. Stop it first.' });
+      return { ok: false, status: 409, error: 'A Lucky Hour is already running. Stop it first.' };
     }
     state.boost = { id, multiplier: ev.multiplier, startedBy: actor, startedAt: now, endsAt: now + ev.minutes * 60 * 1000 };
     base.title = 'Lucky Hour';
@@ -3586,17 +3604,24 @@ app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
   }
 
   ledger(db, 'minted', 'admin-abuse', minted);
-  state.lastFiredAt = now;
-  adminAbuse.pushHistory(state, { id, type: ev.type, label, by: actor, at: new Date(now).toISOString(), detail });
-  audit(db, actor, 'admin-abuse', ev.type, detail);
-  writeDB(db);
+  if (!opts.scheduled) state.lastFiredAt = now;
+  adminAbuse.pushHistory(state, { id, type: ev.type, label, by, at: new Date(now).toISOString(), detail });
+  audit(db, actor, 'admin-abuse', ev.type, detail + (opts.scheduled ? ` (scheduled by ${opts.scheduledBy || '?'})` : ''));
 
   abusePush(recipients, base, awards);
-  res.status(201).json({
+  return {
     ok: true, id, type: ev.type, recipients: recipients.length, winner,
     boost: adminAbuse.boostView(adminAbuse.activeBoost(state, now), now),
     cooldownMs: adminAbuse.COOLDOWN_MS
-  });
+  };
+}
+
+app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
+  const db = readDB();
+  const out = fireAbuse(db, req.session.user, req.body, {});
+  if (!out.ok) return res.status(out.status).json(out.cooldownMs ? { error: out.error, cooldownMs: out.cooldownMs } : { error: out.error });
+  writeDB(db);
+  res.status(201).json({ ok: true, id: out.id, type: out.type, recipients: out.recipients, winner: out.winner, boost: out.boost, cooldownMs: out.cooldownMs });
 });
 
 // End a running Lucky Hour early.
@@ -3779,7 +3804,13 @@ app.get('/api/admin/audit-log', requireTier4, (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   let list = db.auditLog || [];
   if (q) list = list.filter(e => [e.actor, e.action, e.target, e.detail].some(v => String(v || '').toLowerCase().includes(q)));
-  res.json(list.slice(-limit).reverse());
+  const rows = list.slice(-limit).reverse();
+  // Severity gets a one-click undo on the entries that can be reversed.
+  if (isTier7(req.session.user)) {
+    const now = Date.now();
+    return res.json(rows.map(e => Object.assign({}, e, { undoable: tier7.undoStatus(db, e, now).ok })));
+  }
+  res.json(rows);
 });
 
 // ── admin: Tier 3 can hand out Seals directly ──────────────────────
@@ -4684,9 +4715,11 @@ app.post('/api/seals/playtime-ping', requireLogin, (req, res) => {
     record.seals = round2(record.seals + boostBonus);
     ledger(db, 'minted', 'admin-abuse', boostBonus);
   }
+  // Game Spotlight (Severity): bonus Seals for playing the featured game, from the time measured between pings.
+  const spotlightBonus = gameId ? tier7.spotlightBonus(db, record, String(gameId).slice(0, 100), elapsed, now, ledger) : 0;
   checkBadges(record);
   writeDB(db);
-  res.json({ seals: record.seals, awarded, boostBonus, sealsToday: record.playtime.sealsToday, dailyCap: PLAY_DAILY_CAP });
+  res.json({ seals: record.seals, awarded, boostBonus, spotlightBonus, sealsToday: record.playtime.sealsToday, dailyCap: PLAY_DAILY_CAP });
 });
 
 // ── Seal SDK — server-validated in-game rewards ────────────────────
@@ -5008,7 +5041,12 @@ app.get('/api/shop', (req, res) => {
   const record = req.session.user ? db.users[req.session.user.toLowerCase()] : null;
   const owned = record ? record.inventory : [];
   const rings = (db.rings || []).map(r => ({ id: r.id, kind: 'ring', label: r.label, price: r.price, value: r.imageUrl, uploadedBy: r.uploadedBy }));
-  res.json([...allShopItems(), ...rings].map(item => ({ ...item, owned: owned.includes(item.id) })));
+  const now = Date.now();
+  // Shop Sale (Severity): show the discounted price, and the normal one so the page can cross it out.
+  res.json([...allShopItems(), ...rings].map(item => {
+    const price = tier7.salePrice(db, item.price, now);
+    return { ...item, price, ...(price !== item.price ? { originalPrice: item.price } : {}), owned: owned.includes(item.id) };
+  }));
 });
 
 app.post('/api/shop/buy', requireLogin, (req, res) => {
@@ -5019,10 +5057,11 @@ app.post('/api/shop/buy', requireLogin, (req, res) => {
 
   const record = db.users[req.session.user.toLowerCase()];
   if (record.inventory.includes(item.id)) return res.status(409).json({ error: 'You already own that.' });
-  if (record.seals < item.price) return res.status(400).json({ error: 'Not enough Seals.' });
+  const price = tier7.salePrice(db, item.price, Date.now()); // Shop Sale (Severity)
+  if (record.seals < price) return res.status(400).json({ error: 'Not enough Seals.' });
 
-  record.seals -= item.price;
-  ledger(db, 'burned', 'shop', item.price);
+  record.seals -= price;
+  ledger(db, 'burned', 'shop', price);
   record.inventory.push(item.id);
   record.stats.totalPurchases += 1;
   checkBadges(record);

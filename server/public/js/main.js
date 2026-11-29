@@ -356,7 +356,8 @@ const ADMIN_GROUPS = [
   { id: 't3', name: 'Tier 3',   sub: 'Moderation & economy',      color: '#f87171', access: u => !!u.isTier3 },
   { id: 't4', name: 'Tier 4',   sub: 'Senior admin',              color: '#c77dff', access: u => !!u.isTier4 },
   { id: 'ov', name: 'Overseer', sub: 'Site-wide controls',        color: '#ffd166', access: u => !!u.isOverseer },
-  { id: 't6', name: 'Frontman', sub: 'Owner controls',            color: '#22c55e', access: u => !!u.isTier6 }
+  { id: 't6', name: 'Frontman', sub: 'Owner controls',            color: '#22c55e', access: u => !!u.isTier6 },
+  { id: 't7', name: 'Severity', sub: 'Events, moderation & roles', color: '#ff6b9d', access: u => !!u.isTier7 }
 ];
 // Order here = order inside each group. `kw` are extra search words.
 const ADMIN_SECTIONS = [
@@ -381,6 +382,21 @@ const ADMIN_SECTIONS = [
   { re: /^frontman\W+tier 4/i,      g: 't6', kw: 'grant revoke admin promote senior' },
   { re: /^frontman\W+overseers/i,   g: 't6', kw: 'grant revoke admin promote owner' },
   { re: /^frontman\W+chat monitor/i, g: 't6', kw: 'messages dm read view rooms conversations' },
+  { re: /^severity\W+frontman access/i, g: 't7', kw: 'grant revoke temporary frontman expire hours promote' },
+  { re: /^severity\W+treasure chest/i,   g: 't7', kw: 'event chest click first seals win drop' },
+  { re: /^severity\W+trivia/i,           g: 't7', kw: 'event question answer chat first correct win quiz' },
+  { re: /^severity\W+market crash/i,     g: 't7', kw: 'event stocks prices boom crash cheaper pricier' },
+  { re: /^severity\W+shop sale/i,        g: 't7', kw: 'event discount percent off items' },
+  { re: /^severity\W+bounty/i,           g: 't7', kw: 'event reward catch player hunt' },
+  { re: /^severity\W+crown/i,            g: 't7', kw: 'event badge name effect player' },
+  { re: /^severity\W+theme takeover/i,   g: 't7', kw: 'event reskin halloween christmas holiday colors' },
+  { re: /^severity\W+shadow mute/i,      g: 't7', kw: 'moderation mute hidden messages' },
+  { re: /^severity\W+slow mode/i,        g: 't7', kw: 'moderation chat cooldown freeze room disable messaging' },
+  { re: /^severity\W+signup lock/i,      g: 't7', kw: 'moderation registration new accounts pause' },
+  { re: /^severity\W+ghost mode/i,       g: 't7', kw: 'hide online list invisible' },
+  { re: /^severity\W+scheduled events/i, g: 't7', kw: 'schedule seal rain lucky hour recurring time' },
+  { re: /^severity\W+game spotlight/i,   g: 't7', kw: 'feature homepage game bonus seals playing' },
+  { re: /^severity\W+recent events/i,    g: 't7', kw: 'history log' },
   { re: /^data backup/i,          g: 't6', kw: 'restore download json save database db' },
   { re: /^export full site/i,     g: 't6', kw: 'zip migrate download host database db' }
 ];
@@ -504,7 +520,7 @@ function organizeAdminPanel() {
     ch.items.forEach(el => sec.appendChild(el));
     // The group header already says "Overseer", so drop the repeated prefix.
     const label = sec.querySelector('.field-label');
-    if (label) label.textContent = ch.title.replace(/^overseer\W+/i, '');
+    if (label) label.textContent = ch.title.replace(/^(overseer|severity)\W+/i, '');
     const body = ensureAdminGroup(gid).querySelector('.admin-group-body');
     body.appendChild(sec);
     // keep config order inside the group
@@ -585,6 +601,7 @@ function openAdmin() {
     if (CURRENT_USER.isTier4) setupTier4Tools();
     if (CURRENT_USER.isOverseer) setupOverseerTools();
     if (CURRENT_USER.isTier6) setupFrontmanTools();
+    if (CURRENT_USER.isTier7 && window.Tier7Admin) Tier7Admin.setup();
   }
   organizeAdminPanel();
   $('admin-overlay').classList.remove('hidden');
@@ -950,7 +967,7 @@ async function loadBanner() {
 // over a BroadcastChannel. When that tab closes, another tab takes over. Without those APIs each
 // tab simply opens its own single connection.
 const SiteEvents = (function () {
-  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse'];
+  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse', 'tier7'];
   const SNAPSHOT = ['banner', 'popup', 'customize'];
   const handlers = {}, cache = {};
   let started = false, channel = null, leader = false;
@@ -3608,8 +3625,16 @@ async function refreshAuditLog() {
       <td>${escapeAdminHtml(e.actor || '\u2014')}</td>
       <td>${escapeAdminHtml(e.action)}</td>
       <td>${escapeAdminHtml(e.target || '\u2014')}</td>
-      <td class="audit-detail">${escapeAdminHtml(e.detail || '')}</td>
+      <td class="audit-detail">${escapeAdminHtml(e.detail || '')}${e.undone ? ' <em>(undone)</em>' : ''}${e.undoable ? ` <button class="chip-btn" data-undo="${escapeAdminAttr(e.id)}" title="Reverse this action">Undo</button>` : ''}</td>
     </tr>`).join('') : '<tr><td colspan="5">Nothing logged yet.</td></tr>';
+    // Audit Log Undo (Severity): the server only marks an entry undoable if it can still be reversed.
+    tbody.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Reverse this action?')) return;
+      b.disabled = true;
+      try { await API._req('/api/tier7/audit/' + encodeURIComponent(b.dataset.undo) + '/undo', { method: 'POST', body: '{}' }); }
+      catch (ex) { alert(ex.message); }
+      refreshAuditLog();
+    }));
   } catch { /* leave the table as-is */ }
 }
 

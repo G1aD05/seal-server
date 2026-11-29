@@ -24,6 +24,7 @@
  */
 
 const crypto = require('crypto');
+const tier7 = require('./tier7'); // Market Crash / Market Boom (Severity) scales every price for a while
 
 /* ---------------------------------------------------------------- tuning */
 
@@ -105,12 +106,21 @@ function advanceMarket(db) {
   return true;
 }
 
+/**
+ * The price players actually see and trade at: the stored random-walk price times the Market Crash /
+ * Market Boom multiplier while one is running (1 otherwise). Never below the minimum price.
+ */
+function livePrice(db, stock) {
+  const f = tier7.marketFactor(db);
+  return f === 1 ? stock.price : Math.max(MIN_PRICE, round2(stock.price * f));
+}
+
 /** Total current value of a user's shares, using whatever prices are in db.market right now. */
 function holdingsValue(db, record) {
   if (!record.portfolio) return 0;
   return round2(Object.entries(record.portfolio).reduce((sum, [symbol, shares]) => {
     const stock = db.market.stocks[symbol];
-    return sum + (stock ? stock.price * shares : 0);
+    return sum + (stock ? livePrice(db, stock) * shares : 0);
   }, 0));
 }
 
@@ -128,14 +138,24 @@ function ensurePortfolio(record) {
 }
 
 function publicMarket(db) {
-  return Object.values(db.market.stocks).map(s => ({
-    symbol: s.symbol,
-    name: s.name,
-    price: s.price,
-    prevClose: s.prevClose,
-    changePercent: s.prevClose ? Number((((s.price - s.prevClose) / s.prevClose) * 100).toFixed(2)) : 0,
-    history: s.history
-  }));
+  return Object.values(db.market.stocks).map(s => {
+    const price = livePrice(db, s);
+    return {
+      symbol: s.symbol,
+      name: s.name,
+      price,
+      prevClose: s.prevClose,
+      // Measured against the close, so a crash shows up as a big red move.
+      changePercent: s.prevClose ? Number((((price - s.prevClose) / s.prevClose) * 100).toFixed(2)) : 0,
+      history: s.history
+    };
+  });
+}
+
+/** The running crash or boom, for the market page's banner (null when there is none). */
+function marketEvent(db) {
+  const e = db.tier7 && db.tier7.marketEvent;
+  return e && e.endsAt > Date.now() ? { kind: e.kind, percent: e.percent, factor: e.factor, remainingMs: e.endsAt - Date.now() } : null;
 }
 
 function publicPortfolio(db, record) {
@@ -143,7 +163,7 @@ function publicPortfolio(db, record) {
     .filter(([, shares]) => shares > 0)
     .map(([symbol, shares]) => {
       const stock = db.market.stocks[symbol];
-      const price = stock ? stock.price : 0;
+      const price = stock ? livePrice(db, stock) : 0;
       return { symbol, shares, price, value: round2(price * shares) };
     });
   const holdingsValue = round2(holdings.reduce((sum, h) => sum + h.value, 0));
@@ -184,7 +204,8 @@ module.exports = function mountMarket(app, deps) {
     res.json({
       stocks: publicMarket(db),
       portfolio: record ? publicPortfolio(db, record) : null,
-      tickMs: TICK_MS
+      tickMs: TICK_MS,
+      event: marketEvent(db)
     });
   });
 
@@ -206,7 +227,8 @@ module.exports = function mountMarket(app, deps) {
     const record = db.users[req.session.user.toLowerCase()];
     ensurePortfolio(record);
 
-    const base = round2(stock.price * shares);
+    const price = livePrice(db, stock);
+    const base = round2(price * shares);
     const fee = round2(base * feeRate);
     const cost = round2(base + fee); // what is actually taken from the player
     if (cost > record.seals) {
@@ -221,7 +243,7 @@ module.exports = function mountMarket(app, deps) {
 
     writeDB(db);
     res.json({
-      symbol, shares, price: stock.price, cost, fee,
+      symbol, shares, price, cost, fee,
       stocks: publicMarket(db),
       portfolio: publicPortfolio(db, record)
     });
@@ -249,7 +271,8 @@ module.exports = function mountMarket(app, deps) {
       return res.status(400).json({ error: `You only own ${owned} share${owned === 1 ? '' : 's'} of ${symbol}.` });
     }
 
-    const gross = round2(stock.price * shares);
+    const price = livePrice(db, stock);
+    const gross = round2(price * shares);
     const fee = round2(gross * feeRate);
     const proceeds = round2(gross - fee); // what the player actually receives
     record.seals = round2(record.seals + proceeds);
@@ -259,7 +282,7 @@ module.exports = function mountMarket(app, deps) {
 
     writeDB(db);
     res.json({
-      symbol, shares, price: stock.price, proceeds, fee,
+      symbol, shares, price, proceeds, fee,
       stocks: publicMarket(db),
       portfolio: publicPortfolio(db, record)
     });

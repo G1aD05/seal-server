@@ -263,6 +263,7 @@
   <script src="js/cookieSync.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/tier7.js"></script>
   <script>
     let SHOP_ITEMS = [];
 
@@ -319,7 +320,7 @@
         const price = document.createElement('div');
         price.className = 'shop-item-price';
         price.innerHTML = item.price > 0
-          ? `<img src="images/seal-coin.png" alt=""> ${item.price}`
+          ? `<img src="images/seal-coin.png" alt=""> ${item.originalPrice ? `<s class="shop-price-was">${item.originalPrice}</s> ` : ''}${item.price}`
           : 'Free';
         card.appendChild(price);
 

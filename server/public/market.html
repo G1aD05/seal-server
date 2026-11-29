@@ -207,6 +207,7 @@
       <h1 class="page-title">Market</h1>
       <p class="page-sub">Invest Seals in a handful of made-up stocks. Prices drift on their own — buy low, sell high.</p>
       <p class="page-sub" id="econ-note" style="opacity:.75;font-size:.9em"></p>
+      <p class="t7-market-banner hidden" id="mkt-event"></p>
       <script>
         fetch('/api/economy/rules').then(function (r) { return r.json(); }).then(function (r) {
           var bits = [];
@@ -275,6 +276,7 @@
   <script src="js/cookieSync.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/tier7.js"></script>
   <script>
     let MKT_STATE = null, MKT_BUSY = false;
 
@@ -395,7 +397,21 @@
         return;
       }
       renderAll();
+      renderMarketEvent();
     }
+
+    // Market Crash / Market Boom (Severity): prices on this page already include it.
+    function renderMarketEvent() {
+      const ev = MKT_STATE && MKT_STATE.event;
+      const el = $('mkt-event');
+      if (!el) return;
+      el.classList.toggle('hidden', !ev);
+      if (!ev) return;
+      el.className = 't7-market-banner ' + (ev.kind === 'crash' ? 't7-crash-bar' : 't7-boom-bar');
+      const mins = Math.max(1, Math.round(ev.remainingMs / 60000));
+      el.textContent = (ev.kind === 'crash' ? 'Market Crash: every price is ' : 'Market Boom: every price is ') + ev.percent + '% ' + (ev.kind === 'crash' ? 'lower' : 'higher') + ' for about ' + mins + ' more minute' + (mins === 1 ? '' : 's') + '.';
+    }
+    if (window.Tier7Live) Tier7Live.onChange(() => { if (MKT_STATE) loadMarket(); });
 
     document.addEventListener('seal:user-ready', loadMarket);
     initSealPage();

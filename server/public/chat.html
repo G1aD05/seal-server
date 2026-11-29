@@ -281,6 +281,7 @@
             </form>
           </div>
           <p class="form-error hidden" id="chat-error"></p>
+          <p class="t7-room-note hidden" id="t7-room-note"></p>
         </div>
       </section>
 
@@ -311,6 +312,7 @@
   <script src="js/cookieSync.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/tier7.js"></script>
   <script>
     const AVATAR_COLORS = ['#45d6c8', '#ff8a5c', '#7ce8dd', '#f2b33d', '#4fa7e0', '#2ecb71'];
     function colorFor(name) {
@@ -767,10 +769,38 @@
     }
 
     function setChatEnabled(enabled) {
-      $('chat-input').disabled = !enabled;
-      $('chat-send').disabled = !enabled;
-      $('chat-input').placeholder = enabled ? 'Say something…' : 'Sign in to chat…';
+      CHAT_ENABLED = enabled;
+      const locked = enabled && roomFrozenForMe();
+      $('chat-input').disabled = !enabled || locked;
+      $('chat-send').disabled = !enabled || locked;
+      $('chat-input').placeholder = locked ? 'This room is frozen' : (enabled ? 'Say something…' : 'Sign in to chat…');
     }
+
+    // Slow Mode / Chat Freeze (Severity). The server enforces both; this just tells people why.
+    let CHAT_ENABLED = false;
+    let ROOMS_LOADED_AT = Date.now();
+    function roomRule() {
+      const r = CHAT_ROOMS.find(x => x.id === CHAT_ROOM);
+      return r ? { slow: r.slowSeconds || 0, frozenUntil: r.frozenFor ? ROOMS_LOADED_AT + r.frozenFor : 0 } : { slow: 0, frozenUntil: 0 };
+    }
+    function roomFrozenForMe() {
+      const staff = !!(CURRENT_USER && CURRENT_USER.isTier3);
+      return !staff && !CHAT_ROOM.startsWith('dm:') && roomRule().frozenUntil > Date.now();
+    }
+    function updateRoomNote() {
+      const el = $('t7-room-note');
+      if (!el) return;
+      const rule = CHAT_ROOM.startsWith('dm:') ? { slow: 0, frozenUntil: 0 } : roomRule();
+      const frozen = rule.frozenUntil > Date.now();
+      const bits = [];
+      if (frozen) bits.push('This room is frozen for about ' + Math.max(1, Math.ceil((rule.frozenUntil - Date.now()) / 60000)) + ' more minute(s).');
+      if (rule.slow) bits.push('Slow mode: one message every ' + rule.slow + ' seconds.');
+      el.textContent = bits.join(' ');
+      el.classList.toggle('hidden', !bits.length);
+      setChatEnabled(CHAT_ENABLED);
+    }
+    window.addEventListener('t7-room-mode', async () => { await loadRooms(); });
+    setInterval(updateRoomNote, 15000);
 
     // ── rooms + DMs ──────────────────────────────────────────────
     // A DM is just a private room between two friends (its id comes from
@@ -995,8 +1025,10 @@
 
     async function loadRooms() {
       try { CHAT_ROOMS = await API.getChatRooms(); } catch { return; }
+      ROOMS_LOADED_AT = Date.now();
       renderRoomList();
       updateChatHeader();
+      updateRoomNote();
     }
 
     async function loadFriends() {
