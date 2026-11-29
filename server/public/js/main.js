@@ -612,7 +612,7 @@ async function loadAdminPanelData() {
     steps.push(refreshTier1Admins);
     if (CURRENT_USER.isTier4) steps.push(refreshTier3Admins);
     if (CURRENT_USER.isOverseer) steps.push(refreshMaintenance, refreshOverseerPolls);
-    if (CURRENT_USER.isTier6) steps.push(refreshFrontmanGrants, refreshFrontmanChatRooms);
+    if (CURRENT_USER.isTier6) steps.push(refreshAdminAbuse, refreshFrontmanGrants, refreshFrontmanChatRooms);
   }
   for (const step of steps) {
     // Stop if the panel was closed or reopened while we were loading.
@@ -949,7 +949,7 @@ async function loadBanner() {
 // over a BroadcastChannel. When that tab closes, another tab takes over. Without those APIs each
 // tab simply opens its own single connection.
 const SiteEvents = (function () {
-  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed'];
+  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse'];
   const SNAPSHOT = ['banner', 'popup', 'customize'];
   const handlers = {}, cache = {};
   let started = false, channel = null, leader = false;
@@ -1465,6 +1465,72 @@ function subscribeNotify() {
   SiteEvents.on('maintenance', () => { window.location.reload(); });
   // A Tier 4 just jailed this account: reload so the server swaps in the seal page.
   SiteEvents.on('jailed', () => { window.location.reload(); });
+  // A Frontman fired an admin abuse event (Seal Rain, Jackpot, Lucky Hour, Shout).
+  SiteEvents.on('admin-abuse', e => {
+    try { handleAdminAbuse(JSON.parse(e.data)); } catch {}
+  });
+  API.getAdminAbuseBoost().then(r => setBoostChip(r && r.boost)).catch(() => {});
+}
+
+// ── Admin abuse (players' side): live toast, wallet update, Lucky Hour chip ──
+let BOOST_TIMER = null;
+function setBoostChip(boost) {
+  clearInterval(BOOST_TIMER);
+  BOOST_TIMER = null;
+  let chip = $('boost-chip');
+  const endsAt = boost && Date.now() + (boost.remainingMs || 0);
+  if (!boost || !(boost.remainingMs > 0)) { if (chip) chip.remove(); return; }
+  if (!chip) {
+    const anchor = $('wallet-chip');
+    if (!anchor || !anchor.parentNode) return;
+    chip = document.createElement('span');
+    chip.id = 'boost-chip';
+    chip.className = 'boost-chip';
+    chip.title = 'Lucky Hour: daily and playtime Seals are boosted';
+    anchor.parentNode.insertBefore(chip, anchor.nextSibling);
+  }
+  const tick = () => {
+    const left = endsAt - Date.now();
+    if (left <= 0) { setBoostChip(null); return; }
+    const s = Math.ceil(left / 1000);
+    chip.textContent = `x${boost.multiplier} Seals · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  tick();
+  BOOST_TIMER = setInterval(tick, 1000);
+}
+
+function handleAdminAbuse(d) {
+  if (typeof d.seals === 'number' && d.awarded > 0) updateWalletChip(d.seals);
+  if (d.kind === 'double-seals') setBoostChip({ multiplier: d.multiplier, remainingMs: d.remainingMs });
+  if (d.kind === 'boost-ended') setBoostChip(null);
+
+  showToast(t => {
+    t.classList.add('abuse-toast');
+    const head = document.createElement('div');
+    head.className = 'abuse-toast-head';
+    head.textContent = 'ADMIN ABUSE';
+    const title = document.createElement('div');
+    title.className = 'abuse-toast-title';
+    title.textContent = d.title || 'Event';
+    const text = document.createElement('span');
+    text.className = 'toast-text';
+    text.textContent = d.text || '';
+    t.appendChild(head);
+    t.appendChild(title);
+    t.appendChild(text);
+    if (d.awarded > 0) {
+      const won = document.createElement('div');
+      won.className = 'abuse-toast-won';
+      won.textContent = `+${d.awarded} Seal${d.awarded === 1 ? '' : 's'} for you`;
+      t.appendChild(won);
+    }
+    if (d.by) {
+      const by = document.createElement('div');
+      by.className = 'abuse-toast-by';
+      by.textContent = `fired by ${d.by}`;
+      t.appendChild(by);
+    }
+  }, 9000);
 }
 
 // ── Site-wide polls (voting side) ─────────────────────────────────
@@ -2832,6 +2898,28 @@ function setupFrontmanTools() {
     '<p class="form-success hidden" id="frontman-revoke-success"></p>' +
 
     '<div class="admin-divider"></div>' +
+    '<label class="field-label">Frontman \u2014 Admin Abuse</label>' +
+    '<p class="modal-subtitle" style="margin-bottom:12px;">Fire a live event for everyone who has the site open right now. Seals handed out are logged as minted, and every use is written to the audit log.</p>' +
+    '<div class="banner-row"><select id="abuse-type" style="flex:1"></select></div>' +
+    '<p class="admin-hint" id="abuse-desc" style="margin:6px 0 10px;"></p>' +
+    '<div class="banner-row">' +
+    '<input type="number" id="abuse-amount" class="hidden" step="1" style="width:130px;">' +
+    '<input type="number" id="abuse-minutes" class="hidden" step="1" style="width:130px;">' +
+    '<input type="number" id="abuse-multiplier" class="hidden" step="1" style="width:130px;">' +
+    '</div>' +
+    '<div class="banner-row">' +
+    '<input type="text" id="abuse-message" maxlength="140" placeholder="Message (optional, shown to everyone)" style="flex:1">' +
+    '<button class="btn-primary" style="width:auto;" id="abuse-fire" type="button">Fire</button>' +
+    '</div>' +
+    '<p class="form-error hidden" id="abuse-error" style="margin:8px 0;"></p>' +
+    '<p class="form-success hidden" id="abuse-success" style="margin:8px 0;"></p>' +
+    '<div class="banner-row" id="abuse-boost-row" style="margin-top:8px;">' +
+    '<span class="admin-hint" id="abuse-boost-status" style="flex:1;"></span>' +
+    '<button class="chip-btn hidden" id="abuse-stop" type="button">Stop Lucky Hour</button>' +
+    '</div>' +
+    '<div id="abuse-history" class="granted-user-list"></div>' +
+
+    '<div class="admin-divider"></div>' +
     '<label class="field-label">Frontman \u2014 Tier 4 Admins</label>' +
     '<p class="modal-subtitle" style="margin-bottom:12px;">Grant or revoke Tier 4 here without a redeploy. Accounts marked \u201cowner\u201d come from TIER4_USERNAMES / tier4.json and can only be removed there.</p>' +
     '<div class="banner-row">' +
@@ -2863,6 +2951,10 @@ function setupFrontmanTools() {
   panel.appendChild(wrap);
 
   $('frontman-revoke-btn').addEventListener('click', frontmanRevokeSeals);
+  $('abuse-type').addEventListener('change', syncAbuseFields);
+  $('abuse-fire').addEventListener('click', fireAbuseEvent);
+  $('abuse-message').addEventListener('keydown', e => { if (e.key === 'Enter') fireAbuseEvent(); });
+  $('abuse-stop').addEventListener('click', stopAbuseBoost);
   $('frontman-t4-btn').addEventListener('click', () => frontmanGrant('t4'));
   $('frontman-t4-username').addEventListener('keydown', e => { if (e.key === 'Enter') frontmanGrant('t4'); });
   $('frontman-ov-btn').addEventListener('click', () => frontmanGrant('ov'));
@@ -2892,6 +2984,105 @@ async function frontmanRevokeSeals() {
     err.textContent = ex.message;
     err.classList.remove('hidden');
   }
+}
+
+// ── Frontman: Admin Abuse panel ──
+let ABUSE_CATALOG = [];
+const ABUSE_FIELDS = [
+  { key: 'amount', id: 'abuse-amount', label: 'Seals' },
+  { key: 'minutes', id: 'abuse-minutes', label: 'Minutes' },
+  { key: 'multiplier', id: 'abuse-multiplier', label: 'Multiplier' }
+];
+
+function syncAbuseFields() {
+  const def = ABUSE_CATALOG.find(e => e.type === $('abuse-type').value);
+  $('abuse-desc').textContent = def ? def.description : '';
+  ABUSE_FIELDS.forEach(f => {
+    const el = $(f.id);
+    const spec = def && def[f.key];
+    el.classList.toggle('hidden', !spec);
+    if (spec) {
+      el.value = spec.def;
+      el.min = spec.min;
+      el.max = spec.max;
+      el.placeholder = `${f.label} (${spec.min}–${spec.max})`;
+      el.title = `${f.label}, ${spec.min} to ${spec.max}`;
+    }
+  });
+  $('abuse-message').placeholder = def && def.type === 'shout' ? 'Message (required)' : 'Message (optional, shown to everyone)';
+}
+
+async function refreshAdminAbuse() {
+  const sel = $('abuse-type');
+  if (!sel) return;
+  const data = await API.getAdminAbuse();
+  ABUSE_CATALOG = data.events || [];
+  if (!sel.options.length) {
+    ABUSE_CATALOG.forEach(e => {
+      const o = document.createElement('option');
+      o.value = e.type;
+      o.textContent = e.label;
+      sel.appendChild(o);
+    });
+    syncAbuseFields();
+  }
+  const boostStatus = $('abuse-boost-status');
+  const stop = $('abuse-stop');
+  if (data.boost) {
+    boostStatus.textContent = `Lucky Hour running: x${data.boost.multiplier}, ${Math.ceil(data.boost.remainingMs / 60000)} min left (started by ${data.boost.startedBy}).`;
+    stop.classList.remove('hidden');
+  } else {
+    boostStatus.textContent = `${data.online} player${data.online === 1 ? '' : 's'} online right now.`;
+    stop.classList.add('hidden');
+  }
+  const list = $('abuse-history');
+  list.innerHTML = '';
+  (data.history || []).slice(0, 6).forEach(h => {
+    const row = document.createElement('div');
+    row.className = 'granted-user-row';
+    const name = document.createElement('span');
+    name.textContent = `${h.label} — ${h.detail || 'no details'}`;
+    const by = document.createElement('span');
+    by.className = 'owner-tag';
+    by.textContent = h.by;
+    row.appendChild(name);
+    row.appendChild(by);
+    list.appendChild(row);
+  });
+}
+
+async function fireAbuseEvent() {
+  const err = $('abuse-error');
+  const ok = $('abuse-success');
+  err.classList.add('hidden');
+  ok.classList.add('hidden');
+  const type = $('abuse-type').value;
+  const body = { type, message: $('abuse-message').value.trim() };
+  ABUSE_FIELDS.forEach(f => { if (!$(f.id).classList.contains('hidden')) body[f.key] = $(f.id).value; });
+  const btn = $('abuse-fire');
+  btn.disabled = true;
+  try {
+    const r = await API.fireAdminAbuse(body);
+    ok.textContent = r.winner
+      ? `Fired — ${r.winner} won the jackpot.`
+      : `Fired — ${r.recipients} player${r.recipients === 1 ? '' : 's'} online.`;
+    ok.classList.remove('hidden');
+    $('abuse-message').value = '';
+    await refreshAdminAbuse();
+    // Same cooldown the server enforces, so the button doesn't just bounce 429s.
+    setTimeout(() => { btn.disabled = false; }, r.cooldownMs || 10000);
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+    btn.disabled = false;
+  }
+}
+
+async function stopAbuseBoost() {
+  const err = $('abuse-error');
+  err.classList.add('hidden');
+  try { await API.stopAdminAbuseBoost(); await refreshAdminAbuse(); }
+  catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
 }
 
 const FRONTMAN_GRANTS = {

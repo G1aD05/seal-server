@@ -1069,6 +1069,19 @@ button { font-family: inherit; }
   animation: fadeUp 0.2s ease;
 }
 .toast-text { font-size: 13px; color: var(--text); line-height: 1.5; display: block; }
+/* Admin abuse events (Frontman): a loud toast for the event + a countdown chip while Lucky Hour runs */
+.toast.abuse-toast { border-color: var(--accent); box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 0 0 1px var(--accent-dim); }
+.abuse-toast-head { font-size: 10px; letter-spacing: 0.14em; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.abuse-toast-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.abuse-toast-won { margin-top: 8px; font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+.abuse-toast-by { margin-top: 6px; font-size: 11px; opacity: 0.6; }
+.boost-chip {
+  display: inline-flex; align-items: center;
+  background: var(--accent-dim); color: var(--accent);
+  border: 1px solid var(--accent); border-radius: var(--radius-sm);
+  padding: 3px 9px; font-size: 12px; font-weight: 700;
+  font-family: var(--font-mono); white-space: nowrap;
+}
 .toast-actions { display: flex; gap: 8px; margin-top: 10px; }
 .toast-actions .btn-primary, .toast-actions .btn-ghost { width: auto; padding: 6px 14px; font-size: 12px; }
 

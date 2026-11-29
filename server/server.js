@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const http = require('http');
 const os = require('os');
 const market = require('./market');
+const adminAbuse = require('./admin-abuse');
 const mountWorlds = require('./worlds');
 const { attachScreenLink } = require('./screenlink-server');
 
@@ -3356,6 +3357,134 @@ app.get('/api/frontman/chat/messages', requireTier6, (req, res) => {
   res.json((db.chat || []).filter(m => m.roomId === roomId).slice(-limit));
 });
 
+// ── Frontman: Admin Abuse events ───────────────────────────────────
+// Like the "admin abuse" events in Steal a Brainrot / Steal an Egg / Grow a Garden: a
+// Frontman fires an event and everyone who has the site open right now gets it live
+// (Seal Rain, Jackpot, Lucky Hour, Shout; see admin-abuse.js). Only people who are online
+// (an open /api/events stream) and not jailed or banned take part. Every Seal handed out is
+// logged as minted under "admin-abuse", every use goes in the audit log, and there is a short
+// cooldown so a stuck button can't flood the economy. Presence is per server process, like polls.
+function abuseRecipients(db) {
+  const out = [];
+  for (const key of notifyClients.keys()) {
+    const rec = db.users[String(key).toLowerCase()];
+    if (rec && !isJailed(rec) && !accountBlockReason(rec)) out.push({ key, rec });
+  }
+  return out;
+}
+function abusePush(recipients, base, awards) {
+  for (const { key, rec } of recipients) {
+    const got = awards.get(rec.username.toLowerCase()) || 0;
+    sendToUser(key, 'admin-abuse', Object.assign({}, base, { awarded: got, seals: rec.seals }));
+  }
+}
+
+app.get('/api/frontman/admin-abuse', requireTier6, (req, res) => {
+  const db = readDB();
+  const state = adminAbuse.getState(db);
+  const now = Date.now();
+  res.json({
+    events: adminAbuse.catalog(),
+    boost: adminAbuse.boostView(adminAbuse.activeBoost(state, now), now),
+    history: state.history.slice().reverse(),
+    online: abuseRecipients(db).length,
+    cooldownMs: adminAbuse.cooldownLeft(state, now)
+  });
+});
+
+// Any signed-in player: is a Lucky Hour running? (So the chip shows up after a page load.)
+app.get('/api/admin-abuse/boost', requireLogin, (req, res) => {
+  const now = Date.now();
+  res.json({ boost: adminAbuse.boostView(adminAbuse.activeBoost(readDB().adminAbuse, now), now) });
+});
+
+app.post('/api/frontman/admin-abuse', requireTier6, (req, res) => {
+  const parsed = adminAbuse.parseEvent(req.body);
+  if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+  const ev = parsed.event;
+  const db = readDB();
+  const state = adminAbuse.getState(db);
+  const now = Date.now();
+  const wait = adminAbuse.cooldownLeft(state, now);
+  if (wait > 0) {
+    return res.status(429).json({ error: `Easy — wait ${Math.ceil(wait / 1000)}s before the next event.`, cooldownMs: wait });
+  }
+
+  const actor = req.session.user;
+  const recipients = abuseRecipients(db);
+  if (!recipients.length) return res.status(409).json({ error: 'Nobody is online to receive it.' });
+
+  const id = crypto.randomUUID();
+  const label = adminAbuse.EVENTS[ev.type].label;
+  const awards = new Map(); // lowercase username -> Seals received
+  const base = { id, kind: ev.type, title: label, by: actor, text: ev.message };
+  let detail = '';
+  let winner = null;
+  let minted = 0;
+
+  if (ev.type === 'seal-rain') {
+    for (const { rec } of recipients) {
+      rec.seals = round2(rec.seals + ev.amount);
+      awards.set(rec.username.toLowerCase(), ev.amount);
+      addNotification(rec, `Seal Rain — +${ev.amount} Seal${ev.amount === 1 ? '' : 's'}`);
+      minted += ev.amount;
+    }
+    base.text = ev.message || `It's raining Seals! +${ev.amount} for everyone online.`;
+    detail = `+${ev.amount} each to ${recipients.length} online`;
+  } else if (ev.type === 'jackpot') {
+    const pool = recipients.filter(r => r.rec.username.toLowerCase() !== actor.toLowerCase());
+    const pick = adminAbuse.pickWinner(pool);
+    if (!pick) return res.status(409).json({ error: 'Nobody else is online to win it.' });
+    winner = pick.rec.username;
+    pick.rec.seals = round2(pick.rec.seals + ev.amount);
+    awards.set(winner.toLowerCase(), ev.amount);
+    addNotification(pick.rec, `Jackpot — you won ${ev.amount} Seals!`);
+    minted = ev.amount;
+    base.winner = winner;
+    base.text = ev.message || `${winner} hit the jackpot and won ${ev.amount} Seals!`;
+    detail = `${winner} won ${ev.amount}`;
+  } else if (ev.type === 'double-seals') {
+    if (adminAbuse.activeBoost(state, now)) {
+      return res.status(409).json({ error: 'A Lucky Hour is already running. Stop it first.' });
+    }
+    state.boost = { id, multiplier: ev.multiplier, startedBy: actor, startedAt: now, endsAt: now + ev.minutes * 60 * 1000 };
+    base.title = 'Lucky Hour';
+    base.multiplier = ev.multiplier;
+    base.endsAt = state.boost.endsAt;
+    base.remainingMs = ev.minutes * 60 * 1000;
+    base.text = ev.message || `Daily and playtime Seals are x${ev.multiplier} for ${ev.minutes} minute${ev.minutes === 1 ? '' : 's'}!`;
+    detail = `x${ev.multiplier} for ${ev.minutes}m`;
+  } else { // shout
+    detail = ev.message;
+  }
+
+  ledger(db, 'minted', 'admin-abuse', minted);
+  state.lastFiredAt = now;
+  adminAbuse.pushHistory(state, { id, type: ev.type, label, by: actor, at: new Date(now).toISOString(), detail });
+  audit(db, actor, 'admin-abuse', ev.type, detail);
+  writeDB(db);
+
+  abusePush(recipients, base, awards);
+  res.status(201).json({
+    ok: true, id, type: ev.type, recipients: recipients.length, winner,
+    boost: adminAbuse.boostView(adminAbuse.activeBoost(state, now), now),
+    cooldownMs: adminAbuse.COOLDOWN_MS
+  });
+});
+
+// End a running Lucky Hour early.
+app.delete('/api/frontman/admin-abuse/boost', requireTier6, (req, res) => {
+  const db = readDB();
+  const state = adminAbuse.getState(db);
+  const now = Date.now();
+  if (!adminAbuse.activeBoost(state, now)) return res.status(404).json({ error: 'No Lucky Hour is running.' });
+  state.boost = null;
+  audit(db, req.session.user, 'admin-abuse-stop', 'double-seals', 'Lucky Hour ended early');
+  writeDB(db);
+  abusePush(abuseRecipients(db), { id: crypto.randomUUID(), kind: 'boost-ended', title: 'Lucky Hour ended', by: req.session.user, text: 'The Seal boost is over.' }, new Map());
+  res.json({ ok: true });
+});
+
 // ── Overseer: maintenance mode ─────────────────────────────────────
 function maintenanceView(db) {
   const m = db.maintenance || {};
@@ -4265,11 +4394,17 @@ app.post('/api/seals/daily', requireLogin, (req, res) => {
   const awarded = DAILY_SEALS + bonus;
   record.seals += awarded;
   ledger(db, 'minted', 'daily', awarded);
+  // Lucky Hour (Frontman "admin abuse"): extra Seals on top while a boost is running.
+  const boostBonus = adminAbuse.boostBonus(adminAbuse.activeBoost(db.adminAbuse, now), awarded);
+  if (boostBonus > 0) {
+    record.seals = round2(record.seals + boostBonus);
+    ledger(db, 'minted', 'admin-abuse', boostBonus);
+  }
   record.lastDailyClaim = new Date(now).toISOString();
   record.stats.totalDailyClaims += 1;
   checkBadges(record);
   writeDB(db);
-  res.json({ seals: record.seals, awarded, bonus, streak: record.dailyStreak, nextClaimAt: now + DAILY_COOLDOWN_MS });
+  res.json({ seals: record.seals, awarded, bonus, boostBonus, streak: record.dailyStreak, nextClaimAt: now + DAILY_COOLDOWN_MS });
 });
 
 app.get('/api/seals/daily', requireLogin, (req, res) => {
@@ -4416,9 +4551,15 @@ app.post('/api/seals/playtime-ping', requireLogin, (req, res) => {
     record.playtime.sealsToday += 1;
     awarded += 1;
   }
+  // Lucky Hour bonus: extra Seals on top of the base award; the daily cap above still counts base Seals only.
+  const boostBonus = adminAbuse.boostBonus(adminAbuse.activeBoost(db.adminAbuse, now), awarded);
+  if (boostBonus > 0) {
+    record.seals = round2(record.seals + boostBonus);
+    ledger(db, 'minted', 'admin-abuse', boostBonus);
+  }
   checkBadges(record);
   writeDB(db);
-  res.json({ seals: record.seals, awarded, sealsToday: record.playtime.sealsToday, dailyCap: PLAY_DAILY_CAP });
+  res.json({ seals: record.seals, awarded, boostBonus, sealsToday: record.playtime.sealsToday, dailyCap: PLAY_DAILY_CAP });
 });
 
 // ── Seal SDK — server-validated in-game rewards ────────────────────

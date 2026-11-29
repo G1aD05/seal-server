@@ -282,6 +282,11 @@ const API = {
   revokeFrontmanOverseer(username) { return this._req(`/api/frontman/overseers/${encodeURIComponent(username)}`, { method: 'DELETE' }); },
   getFrontmanChatRooms() { return this._req('/api/frontman/chat/rooms'); },
   getFrontmanChatMessages(room) { return this._req(`/api/frontman/chat/messages?room=${encodeURIComponent(room)}`); },
+  // Admin abuse events (Seal Rain, Jackpot, Lucky Hour, Shout). Fire/stop are Tier 6 only; the boost status is for everyone.
+  getAdminAbuse() { return this._req('/api/frontman/admin-abuse'); },
+  fireAdminAbuse(event) { return this._req('/api/frontman/admin-abuse', { method: 'POST', body: JSON.stringify(event) }); },
+  stopAdminAbuseBoost() { return this._req('/api/frontman/admin-abuse/boost', { method: 'DELETE' }); },
+  getAdminAbuseBoost() { return this._req('/api/admin-abuse/boost'); },
 
   // ── Seal Customize (Tier 3 only for saving/resetting) ─────────────
   getCustomize() { return this._req('/api/customize'); },
