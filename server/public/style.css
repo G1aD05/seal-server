@@ -2172,6 +2172,26 @@ label.check, .overseer-check {
 .chat-flash { animation: chatFlash 1.2s ease-out; }
 @keyframes chatFlash { from { background: rgba(255,214,90,0.25); } to { background: transparent; } }
 
+/* ── chat: pinned messages ── */
+.chat-pinbar { flex-shrink: 0; position: relative; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.chat-pinbar-toggle { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 20px; background: none; border: 0; color: inherit; cursor: pointer; font-size: 13px; text-align: left; }
+.chat-pinbar-toggle:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.chat-pinbar-toggle .pin-label { font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.chat-pinbar-toggle .pin-preview { opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chat-pinbar-toggle .pin-chevron { display: inline-flex; transition: transform 0.15s; transform: rotate(180deg); }
+.chat-pinbar-toggle[aria-expanded="true"] .pin-chevron { transform: none; }
+.chat-pinlist { position: absolute; left: 0; right: 0; top: 100%; z-index: 6; max-height: 280px; overflow-y: auto; background: var(--bg-2); border-bottom: 1px solid var(--border); box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+.chat-pinitem { display: flex; align-items: center; gap: 8px; padding: 8px 20px; cursor: pointer; font-size: 13px; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.chat-pinitem:first-child { border-top: 0; }
+.chat-pinitem:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.chat-pinitem .pin-who { font-weight: 600; white-space: nowrap; }
+.chat-pinitem .pin-text { opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chat-pinitem button { background: none; border: 0; color: inherit; cursor: pointer; opacity: 0.6; display: inline-flex; padding: 2px; border-radius: 4px; }
+.chat-pinitem button:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.chat-msg-pinned { box-shadow: inset 3px 0 0 var(--accent, #5aa9ef); }
+.chat-pin-flag { display: inline-flex; opacity: 0.6; color: var(--accent, #5aa9ef); }
+.chat-actions button.is-pinned { color: var(--accent, #5aa9ef); }
+
 /* ── favorites ── */
 .game-card { position: relative; }
 .card-fav { position: absolute; top: 8px; left: 8px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border, color-mix(in srgb, var(--text) 15%, transparent)); background: rgba(0,0,0,0.45); color: var(--text-2, #aaa); cursor: pointer; opacity: 0; transition: opacity .15s, color .15s, transform .15s; }

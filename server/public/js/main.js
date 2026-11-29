@@ -376,6 +376,7 @@ const ADMIN_SECTIONS = [
   { re: /^audit log/i,            g: 't4', kw: 'history actions record who did' },
   { re: /^overseer\W+maintenance/i, g: 'ov', kw: 'lockout lock down downtime offline' },
   { re: /^overseer\W+site polls/i,  g: 'ov', kw: 'poll vote question survey' },
+  { re: /^frontman\W+admin abuse/i, g: 't6', kw: 'event seal rain jackpot lucky hour boost multiplier shout announce fire everyone online' },
   { re: /^frontman\W+revoke seals/i, g: 't6', kw: 'take remove currency coins balance money deduct' },
   { re: /^frontman\W+tier 4/i,      g: 't6', kw: 'grant revoke admin promote senior' },
   { re: /^frontman\W+overseers/i,   g: 't6', kw: 'grant revoke admin promote owner' },

@@ -239,6 +239,14 @@
         </div>
 
         <div class="chat-box">
+          <div class="chat-pinbar hidden" id="chat-pinbar">
+            <button type="button" class="chat-pinbar-toggle" id="chat-pinbar-toggle" aria-expanded="false" aria-controls="chat-pinlist">
+              <span class="pin-label"><i data-icon="pin" data-size="14"></i><span id="chat-pinbar-label"></span></span>
+              <span class="pin-preview" id="chat-pinbar-preview"></span>
+              <span class="pin-chevron"><i data-icon="chevron-up" data-size="14"></i></span>
+            </button>
+            <div class="chat-pinlist hidden" id="chat-pinlist"></div>
+          </div>
           <div class="chat-messages" id="chat-messages">
             <p class="chat-empty" id="chat-empty">No messages yet — say something.</p>
           </div>
@@ -331,6 +339,7 @@
       row.dataset.id = msg.id;
       row.dataset.username = msg.username;
       row.dataset.ts = msg.ts;
+      MESSAGES.set(msg.id, msg);
 
       const avatar = document.createElement('span');
       avatar.className = 'chat-avatar';
@@ -374,6 +383,11 @@
 
       meta.appendChild(time);
 
+      const pinFlag = document.createElement('span');
+      pinFlag.className = 'chat-pin-flag hidden';
+      pinFlag.innerHTML = sealIcon('pin', { size: 13 });
+      meta.appendChild(pinFlag);
+
       if (CURRENT_USER && CURRENT_USER.isAdmin) {
         const del = document.createElement('button');
         del.className = 'chat-delete';
@@ -401,10 +415,7 @@
         who.textContent = '@' + msg.replyTo.username;
         quote.appendChild(who);
         quote.appendChild(document.createTextNode(' ' + (msg.replyTo.excerpt || '')));
-        quote.addEventListener('click', () => {
-          const target = $('chat-messages').querySelector(`[data-id="${CSS.escape(msg.replyTo.id)}"]`);
-          if (target) { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); target.classList.add('chat-flash'); setTimeout(() => target.classList.remove('chat-flash'), 1200); }
-        });
+        quote.addEventListener('click', () => jumpToMessage(msg.replyTo.id));
         body.appendChild(quote);
       }
       if (msg.text || !msg.imageUrl) body.appendChild(text);
@@ -439,11 +450,83 @@
       row.appendChild(avatar);
       row.appendChild(body);
       $('chat-messages').appendChild(row);
+      if (msg.pinned) { applyPinToRow(row, msg.pinned); renderPinBar(); }
     }
 
     // ── Reactions, replies, editing ───────────────────────────────
     const REACTION_EMOJI = ['\uD83D\uDC4D', '\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDE2E', '\uD83D\uDE22', '\uD83D\uDD25'];
     let REPLY_TO = null; // { id, username, excerpt }
+
+    // ── Pinned messages ───────────────────────────────────────────
+    // MESSAGES holds every message rendered in the open room; PINNED is the
+    // subset that's pinned. The server keeps pinned messages out of the history
+    // trim, so a pin is always in the history we load when a room opens.
+    const MESSAGES = new Map(); // id -> message
+    const PINNED = new Map();   // id -> message (pinned only)
+
+    function canPinHere() {
+      if (!CURRENT_USER) return false;
+      if (CHAT_ROOM.startsWith('dm:')) return true; // either person in a DM
+      if (CURRENT_USER.isAdmin) return true;
+      const room = CHAT_ROOMS.find(r => r.id === CHAT_ROOM);
+      return !!(room && room.createdBy && room.createdBy.toLowerCase() === (CURRENT_USER.username || '').toLowerCase());
+    }
+
+    function pinExcerpt(m) { return (m.text || (m.imageUrl ? '[image]' : '')).slice(0, 140); }
+
+    function jumpToMessage(id) {
+      const target = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (!target) return;
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target.classList.add('chat-flash');
+      setTimeout(() => target.classList.remove('chat-flash'), 1200);
+    }
+
+    function togglePinList(open) {
+      const list = $('chat-pinlist'), btn = $('chat-pinbar-toggle');
+      const show = typeof open === 'boolean' ? open : list.classList.contains('hidden');
+      list.classList.toggle('hidden', !show);
+      btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+    }
+
+    function applyPinToRow(row, pinned) {
+      row.classList.toggle('chat-msg-pinned', !!pinned);
+      const flag = row.querySelector('.chat-pin-flag');
+      if (flag) { flag.classList.toggle('hidden', !pinned); flag.title = pinned ? 'Pinned by ' + pinned.by : ''; }
+      const btn = row.querySelector('.chat-pin-btn');
+      if (btn) {
+        const t = pinned ? 'Unpin' : 'Pin';
+        btn.title = t; btn.setAttribute('aria-label', t); btn.classList.toggle('is-pinned', !!pinned);
+      }
+      const id = row.dataset.id, m = MESSAGES.get(id);
+      if (m) { m.pinned = pinned || null; if (pinned) PINNED.set(id, m); else PINNED.delete(id); }
+    }
+
+    function renderPinBar() {
+      const bar = $('chat-pinbar'), list = $('chat-pinlist');
+      const pins = [...PINNED.values()].sort((a, b) => ((b.pinned && b.pinned.at) || 0) - ((a.pinned && a.pinned.at) || 0));
+      list.textContent = '';
+      if (!pins.length) { bar.classList.add('hidden'); togglePinList(false); return; }
+      bar.classList.remove('hidden');
+      $('chat-pinbar-label').textContent = pins.length === 1 ? '1 pinned message' : pins.length + ' pinned messages';
+      $('chat-pinbar-preview').textContent = '@' + pins[0].username + ': ' + pinExcerpt(pins[0]);
+      pins.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'chat-pinitem';
+        const who = document.createElement('span'); who.className = 'pin-who'; who.textContent = '@' + m.username;
+        const txt = document.createElement('span'); txt.className = 'pin-text'; txt.textContent = pinExcerpt(m);
+        item.appendChild(who); item.appendChild(txt);
+        if (canPinHere()) {
+          const un = document.createElement('button');
+          un.type = 'button'; un.title = 'Unpin'; un.setAttribute('aria-label', 'Unpin'); un.innerHTML = sealIcon('x', { size: 14 });
+          un.addEventListener('click', e => { e.stopPropagation(); API.chatPin(m.id, false).catch(err => showChatError(err.message)); });
+          item.appendChild(un);
+        }
+        item.addEventListener('click', () => { togglePinList(false); jumpToMessage(m.id); });
+        list.appendChild(item);
+      });
+    }
+    $('chat-pinbar-toggle').addEventListener('click', () => togglePinList());
 
     function paintReactions(el, id, reactions) {
       el.textContent = '';
@@ -471,6 +554,13 @@
         return b;
       };
       mk('reply', 'Reply', () => setReply(msg));
+      if (canPinHere()) {
+        const pb = mk('pin', msg.pinned ? 'Unpin' : 'Pin', () => {
+          API.chatPin(msg.id, !PINNED.has(msg.id)).catch(err => showChatError(err.message));
+        });
+        pb.classList.add('chat-pin-btn');
+        if (msg.pinned) pb.classList.add('is-pinned');
+      }
       mk('smile-plus', 'React', e => {
         const old = bar.querySelector('.chat-picker');
         if (old) { old.remove(); return; }
@@ -672,6 +762,8 @@
     function removeMessage(id) {
       const el = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
       if (el) el.remove();
+      MESSAGES.delete(id);
+      if (PINNED.delete(id)) renderPinBar();
     }
 
     function setChatEnabled(enabled) {
@@ -699,6 +791,9 @@
       empty.textContent = 'No messages yet \u2014 say something.';
       el.appendChild(empty);
       $('scroll-bottom-btn').classList.add('hidden');
+      MESSAGES.clear();
+      PINNED.clear();
+      renderPinBar();
     }
 
     function currentDmFriend() {
@@ -773,8 +868,17 @@
         const el = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"] .chat-reactions`);
         if (el) paintReactions(el, id, reactions);
       });
+      es.addEventListener('pin', e => {
+        const { id, pinned } = JSON.parse(e.data);
+        const row = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
+        if (!row) return;
+        applyPinToRow(row, pinned);
+        renderPinBar();
+      });
       es.addEventListener('edit', e => {
         const { id, text, mentions } = JSON.parse(e.data);
+        const known = MESSAGES.get(id);
+        if (known) { known.text = text; known.mentions = mentions; if (PINNED.has(id)) renderPinBar(); }
         const row = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
         const t = row && row.querySelector('.chat-text');
         if (!t) return;

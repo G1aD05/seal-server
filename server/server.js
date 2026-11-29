@@ -1910,7 +1910,11 @@ const ROOM_NAME_MAX = 40;
 function trimRoomHistory(db, roomId) {
   const inRoom = db.chat.filter(m => m.roomId === roomId);
   if (inRoom.length <= CHAT_HISTORY_LIMIT) return;
-  const drop = new Set(inRoom.slice(0, inRoom.length - CHAT_HISTORY_LIMIT).map(m => m.id));
+  // Pinned messages are exempt: they stay until someone unpins them, and they
+  // don't count against the limit (there's a small per-room cap on pins).
+  const unpinned = inRoom.filter(m => !m.pinned);
+  if (unpinned.length <= CHAT_HISTORY_LIMIT) return;
+  const drop = new Set(unpinned.slice(0, unpinned.length - CHAT_HISTORY_LIMIT).map(m => m.id));
   const droppedImages = inRoom.filter(m => drop.has(m.id) && m.imageUrl).map(m => m.imageUrl);
   db.chat = db.chat.filter(m => !drop.has(m.id));
   releaseChatImages(db, droppedImages);
@@ -2333,6 +2337,51 @@ app.put('/api/chat/messages/:id', requireLogin, (req, res) => {
   writeDB(db);
   broadcastChat(msg.roomId, 'edit', { id: msg.id, text: msg.text, mentions: msg.mentions });
   res.json({ ok: true, message: msg });
+});
+
+// ── Pinned messages ───────────────────────────────────────────────
+// Who can pin: in a DM, either of the two people; in a public room, the room's
+// creator and admins (General has no creator, so admins only). A pin is stored
+// on the message as { by, at } and broadcast so every open tab updates live.
+const CHAT_MAX_PINS_PER_ROOM = 10;
+function canPinInRoom(db, roomId, username) {
+  if (!username) return false;
+  if (isDmRoom(roomId)) return dmParticipants(roomId).includes(username.toLowerCase());
+  if (isAdmin(username)) return true;
+  const room = (db.chatRooms || []).find(r => r.id === roomId);
+  return !!(room && room.createdBy && room.createdBy.toLowerCase() === username.toLowerCase());
+}
+
+app.post('/api/chat/messages/:id/pin', requireLogin, (req, res) => {
+  const db = readDB();
+  const msg = (db.chat || []).find(m => m.id === req.params.id);
+  if (!msg) return res.status(404).json({ error: 'Message not found.' });
+  const denied = chatRoomAccessError(db, msg.roomId, req.session.user);
+  if (denied) return res.status(denied.status).json({ error: denied.error });
+  if (!canPinInRoom(db, msg.roomId, req.session.user)) {
+    return res.status(403).json({ error: isDmRoom(msg.roomId)
+      ? 'Only the two people in this DM can pin messages.'
+      : 'Only the room\u2019s creator or an admin can pin messages.' });
+  }
+  const record = db.users[req.session.user.toLowerCase()];
+  if (!record || isMuted(record)) return res.status(403).json({ error: "You're muted." });
+
+  // Explicit { pinned: true|false } is idempotent; with no body it toggles.
+  const want = req.body && typeof req.body.pinned === 'boolean' ? req.body.pinned : !msg.pinned;
+  if (want && !msg.pinned) {
+    const count = db.chat.filter(m => m.roomId === msg.roomId && m.pinned).length;
+    if (count >= CHAT_MAX_PINS_PER_ROOM) {
+      return res.status(400).json({ error: `A room can have at most ${CHAT_MAX_PINS_PER_ROOM} pinned messages. Unpin one first.` });
+    }
+    msg.pinned = { by: req.session.user, at: Date.now() };
+  } else if (!want && msg.pinned) {
+    delete msg.pinned;
+  } else {
+    return res.json({ ok: true, pinned: msg.pinned || null }); // already in the requested state
+  }
+  writeDB(db);
+  broadcastChat(msg.roomId, 'pin', { id: msg.id, pinned: msg.pinned || null });
+  res.json({ ok: true, pinned: msg.pinned || null });
 });
 
 app.delete('/api/chat/messages/:id', requireAdmin, (req, res) => {

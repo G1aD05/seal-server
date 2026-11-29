@@ -169,6 +169,7 @@ const API = {
   chatHistory(room) { return this._req('/api/chat/messages?room=' + encodeURIComponent(room || 'general')); },
   chatSend(text, room, imageUrl, replyTo) { return this._req('/api/chat/messages', { method: 'POST', body: JSON.stringify({ text, room: room || 'general', imageUrl: imageUrl || undefined, replyTo: replyTo || undefined }) }); },
   chatReact(id, emoji) { return this._req(`/api/chat/messages/${encodeURIComponent(id)}/react`, { method: 'POST', body: JSON.stringify({ emoji }) }); },
+  chatPin(id, pinned) { return this._req(`/api/chat/messages/${encodeURIComponent(id)}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) }); },
   chatEdit(id, text) { return this._req(`/api/chat/messages/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ text }) }); },
   gifStatus() { return this._req('/api/gifs/status'); },
   gifSearch(q, pos) {
