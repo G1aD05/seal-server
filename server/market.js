@@ -32,6 +32,8 @@ const TICK_MS = 60 * 1000;      // one price step per simulated minute
 const MAX_CATCHUP_TICKS = 720;  // cap a long-idle server's catch-up (12h of ticks)
 const HISTORY_LENGTH = 120;     // points kept per stock, for a sparkline
 const MIN_PRICE = 1;
+const MAX_SET_PRICE = 1000000; // the highest price a Goat can set by hand
+const MAX_VOLATILITY_PERCENT = 20; // the most a stock may swing per tick, set by hand
 
 // Starting roster. `volatility` is the max magnitude of a single tick's
 // random percent move (applied as ±volatility, uniformly).
@@ -94,6 +96,8 @@ function stepStock(stock) {
 /** Advances every stock by however many whole ticks have elapsed, in one shot. */
 function advanceMarket(db) {
   const now = Date.now();
+  // A Goat can pause the market: prices hold still, and no catch-up happens when it resumes.
+  if (db.market.paused) { db.market.lastTick = now; return false; }
   let ticks = Math.floor((now - db.market.lastTick) / TICK_MS);
   if (ticks <= 0) return false;
   ticks = Math.min(ticks, MAX_CATCHUP_TICKS);
@@ -182,7 +186,7 @@ function publicPortfolio(db, record) {
  * @param {{ readDB: Function, writeDB: Function, requireLogin: Function }} deps
  */
 module.exports = function mountMarket(app, deps) {
-  const { readDB, writeDB, requireLogin } = deps || {};
+  const { readDB, writeDB, requireLogin, requireTier8, audit } = deps || {};
   // Optional: { feeRate, burn(db, kind, amount) } — a cut of every trade is removed from the economy.
   const econ = (deps && deps.economy) || {};
   const feeRate = Number(econ.feeRate) > 0 ? Number(econ.feeRate) : 0;
@@ -205,9 +209,69 @@ module.exports = function mountMarket(app, deps) {
       stocks: publicMarket(db),
       portfolio: record ? publicPortfolio(db, record) : null,
       tickMs: TICK_MS,
-      event: marketEvent(db)
+      event: marketEvent(db),
+      paused: !!db.market.paused
     });
   });
+
+  // ── Goat (tier 8) and above: control the market ──────────────────────────
+  // Set a price, change how jumpy a stock is, or freeze everything. (Market Crash / Boom lives in
+  // tier7.js and is open to Goat too.) All of it is written to the audit log.
+  if (typeof requireTier8 === 'function') {
+    const log = (db, req, action, target, detail) => { if (typeof audit === 'function') audit(db, req.session.user, action, target, detail); };
+    const goatView = db => ({
+      stocks: Object.values(db.market.stocks).map(s => ({ symbol: s.symbol, name: s.name, price: s.price, volatilityPercent: Number((s.volatility * 100).toFixed(2)) })),
+      paused: !!db.market.paused,
+      event: marketEvent(db)
+    });
+    const prepare = () => { const db = readDB(); ensureMarket(db); advanceMarket(db); return db; };
+
+    app.get('/api/goat/market', requireTier8, (req, res) => res.json(goatView(prepare())));
+
+    app.post('/api/goat/market/price', requireTier8, (req, res) => {
+      const db = prepare();
+      const stock = db.market.stocks[String((req.body && req.body.symbol) || '').toUpperCase()];
+      if (!stock) return res.status(404).json({ error: 'No such stock.' });
+      const price = Number(req.body && req.body.price);
+      if (!Number.isFinite(price) || price < MIN_PRICE || price > MAX_SET_PRICE) {
+        return res.status(400).json({ error: `Price must be between ${MIN_PRICE} and ${MAX_SET_PRICE}.` });
+      }
+      const before = stock.price;
+      stock.price = round2(price);
+      stock.history.push(stock.price);
+      if (stock.history.length > HISTORY_LENGTH) stock.history.shift();
+      log(db, req, 'market-set-price', stock.symbol, `${before} -> ${stock.price}`);
+      writeDB(db);
+      res.json(goatView(db));
+    });
+
+    app.post('/api/goat/market/volatility', requireTier8, (req, res) => {
+      const db = prepare();
+      const stock = db.market.stocks[String((req.body && req.body.symbol) || '').toUpperCase()];
+      if (!stock) return res.status(404).json({ error: 'No such stock.' });
+      const pct = Number(req.body && req.body.percent);
+      if (!Number.isFinite(pct) || pct < 0 || pct > MAX_VOLATILITY_PERCENT) {
+        return res.status(400).json({ error: `Volatility must be between 0 and ${MAX_VOLATILITY_PERCENT} percent per tick.` });
+      }
+      const before = Number((stock.volatility * 100).toFixed(2));
+      stock.volatility = pct / 100;
+      log(db, req, 'market-set-volatility', stock.symbol, `${before}% -> ${pct}%`);
+      writeDB(db);
+      res.json(goatView(db));
+    });
+
+    app.post('/api/goat/market/pause', requireTier8, (req, res) => {
+      const db = prepare();
+      const paused = !!(req.body && req.body.paused);
+      if (!!db.market.paused !== paused) {
+        db.market.paused = paused;
+        db.market.lastTick = Date.now(); // resuming starts a fresh tick, not a catch-up
+        log(db, req, paused ? 'market-pause' : 'market-resume', 'market', '');
+        writeDB(db);
+      }
+      res.json(goatView(db));
+    });
+  }
 
   app.post('/api/market/buy', requireLogin, (req, res) => {
     const { symbol: rawSymbol, shares: rawShares } = req.body || {};

@@ -1,5 +1,5 @@
 'use strict';
-// Severity (Tier 7) tools: roles, live events, moderation and quality-of-life.
+// Severity (Tier 9) tools, plus Administrator+ (Tier 7: grant/revoke Frontman) and Goat (Tier 8: Market Crash/Boom, see market.js): roles, live events, moderation and quality-of-life.
 //
 // Everything here is split in two:
 //   * pure helpers that take `db` (validation, expiry, price maths, schedules, undo rules). server.js
@@ -605,8 +605,8 @@ function removeClient(c) { clients.delete(c); }
  */
 function mount(app, deps) {
   const {
-    readDB, writeDB, requireTier7, requireLogin, audit, ledger, addNotification, sendToUser,
-    isOnline, onlineNames, isTier6, isTier7, isJailed, accountBlockReason, adminAbuse, fireAbuse, configuredFrontmen, isReady
+    readDB, writeDB, requireTier7, requireTier8, requireTier9, requireLogin, audit, ledger, addNotification, sendToUser,
+    isOnline, onlineNames, isTier6, isTier7, isTier8, isTier9, isJailed, accountBlockReason, adminAbuse, fireAbuse, configuredFrontmen, isReady
   } = deps;
 
   const snapshot = db => effectsSnapshot(db, Date.now(), {
@@ -684,6 +684,7 @@ function mount(app, deps) {
 
   /* ---- 1. roles: grant, revoke and temporary Frontman ---- */
   // Same shape as the Overseer grant routes ({ granted, configured }), plus the temporary list.
+  const roleName = u => (isTier9(u) ? 'Severity' : isTier8(u) ? 'Goat' : 'Administrator+');
   const frontmenPayload = (db, now) => ({
     granted: db.frontmanAdmins || [],
     configured: configuredFrontmen() || [],
@@ -709,7 +710,7 @@ function mount(app, deps) {
       db.frontmanAdmins = db.frontmanAdmins || [];
       if (!db.frontmanAdmins.some(u => lower(u) === lower(rec.username))) {
         db.frontmanAdmins.push(rec.username);
-        audit(db, req.session.user, 'grant-frontman', rec.username, 'by Severity' + (wasTemp ? ' (replaces temporary access)' : ''));
+        audit(db, req.session.user, 'grant-frontman', rec.username, 'by ' + roleName(req.session.user) + (wasTemp ? ' (replaces temporary access)' : ''));
       }
       writeDB(db);
       res.status(201).json(frontmenPayload(db, now));
@@ -728,7 +729,7 @@ function mount(app, deps) {
         if ((configuredFrontmen() || []).some(a => lower(a) === l)) return bad(res, 400, 'That Frontman is set by the site owner (env var / data file) — remove them there.');
         return bad(res, 404, 'That account was not granted Frontman here.');
       }
-      audit(db, req.session.user, 'revoke-frontman', req.params.username, removedTemp && !removedPerm ? 'temporary access, by Severity' : 'by Severity');
+      audit(db, req.session.user, 'revoke-frontman', req.params.username, removedTemp && !removedPerm ? 'temporary access, by ' + roleName(req.session.user) : 'by ' + roleName(req.session.user));
       writeDB(db);
       res.json(frontmenPayload(db, now));
     });
@@ -745,14 +746,14 @@ function mount(app, deps) {
     const entry = { username: rec.username, grantedBy: req.session.user, grantedAt: now, expiresAt: now + p.hours * HOUR };
     s.tempFrontmen = s.tempFrontmen.filter(t => lower(t.username) !== lower(rec.username)).concat(entry);
     addNotification(rec, `You were given Frontman for ${p.hours} hour${p.hours === 1 ? '' : 's'}.`);
-    audit(db, req.session.user, 'grant-temp-frontman', rec.username, `${p.hours}h, by Severity`);
+    audit(db, req.session.user, 'grant-temp-frontman', rec.username, `${p.hours}h, by ${roleName(req.session.user)}`);
     writeDB(db);
     sendToUser(rec.username, 'admin-notify', { kind: 'role', text: `You were given Frontman for ${p.hours} hour${p.hours === 1 ? '' : 's'}. Reload to see the new tools.` });
     res.status(201).json(frontmenPayload(db, now));
   });
 
   /* ---- 2. events ---- */
-  app.get('/api/tier7/state', requireTier7, (req, res) => {
+  app.get('/api/tier7/state', requireTier9, (req, res) => {
     const db = readDB();
     sweepNow(db);
     const now = Date.now();
@@ -774,7 +775,7 @@ function mount(app, deps) {
     });
   });
 
-  app.post('/api/tier7/chest', requireTier7, (req, res) => {
+  app.post('/api/tier7/chest', requireTier9, (req, res) => {
     const p = parseChest(req.body);
     if (!p.ok) return bad(res, 400, p.error);
     const db = readDB();
@@ -809,7 +810,7 @@ function mount(app, deps) {
     res.json({ ok: true, amount, seals: rec.seals });
   });
 
-  app.post('/api/tier7/trivia', requireTier7, (req, res) => {
+  app.post('/api/tier7/trivia', requireTier9, (req, res) => {
     const p = parseTrivia(req.body);
     if (!p.ok) return bad(res, 400, p.error);
     const db = readDB();
@@ -823,7 +824,7 @@ function mount(app, deps) {
     broadcast(db, { kind: 'trivia', id: s.trivia.id, title: 'Trivia Round', text: p.question, by: req.session.user, amount: p.amount });
     res.status(201).json({ ok: true, id: s.trivia.id });
   });
-  app.delete('/api/tier7/trivia', requireTier7, (req, res) => {
+  app.delete('/api/tier7/trivia', requireTier9, (req, res) => {
     const db = readDB();
     const s = getState(db);
     if (!s.trivia) return bad(res, 404, 'No trivia round is running.');
@@ -863,22 +864,22 @@ function mount(app, deps) {
     res.json({ ok: true });
   };
 
-  app.post('/api/tier7/market-event', requireTier7, timedEffect('marketEvent', 'Market Event', parseMarketEvent,
+  app.post('/api/tier7/market-event', requireTier8, timedEffect('marketEvent', 'Market Event', parseMarketEvent,
     p => ({ minutes: p.minutes, detail: `${p.kind} ${p.percent}% for ${p.minutes}m`, state: { kind: p.kind, percent: p.percent, factor: p.kind === 'crash' ? round2(1 - p.percent / 100) : round2(1 + p.percent / 100) } }),
     (p, e) => p.kind === 'crash' ? `Market Crash! Every stock is ${p.percent}% cheaper for ${p.minutes} minute${p.minutes === 1 ? '' : 's'}.` : `Market Boom! Every stock is ${p.percent}% pricier for ${p.minutes} minute${p.minutes === 1 ? '' : 's'}.`));
-  app.delete('/api/tier7/market-event', requireTier7, stopEffect('marketEvent', 'market event'));
+  app.delete('/api/tier7/market-event', requireTier8, stopEffect('marketEvent', 'market event'));
 
-  app.post('/api/tier7/sale', requireTier7, timedEffect('sale', 'Shop Sale', parseSale,
+  app.post('/api/tier7/sale', requireTier9, timedEffect('sale', 'Shop Sale', parseSale,
     p => ({ minutes: p.minutes, detail: `${p.percent}% off for ${p.minutes}m`, state: { percent: p.percent } }),
     (p) => p.message || `Shop Sale! Everything is ${p.percent}% off for ${p.minutes} minute${p.minutes === 1 ? '' : 's'}.`));
-  app.delete('/api/tier7/sale', requireTier7, stopEffect('sale', 'shop sale'));
+  app.delete('/api/tier7/sale', requireTier9, stopEffect('sale', 'shop sale'));
 
-  app.post('/api/tier7/theme', requireTier7, timedEffect('theme', 'Theme Takeover', parseTheme,
+  app.post('/api/tier7/theme', requireTier9, timedEffect('theme', 'Theme Takeover', parseTheme,
     p => ({ minutes: p.minutes, detail: `${THEMES[p.theme].label} for ${p.minutes}m`, state: { id: p.theme } }),
     p => `The site has gone ${THEMES[p.theme].label}.`));
-  app.delete('/api/tier7/theme', requireTier7, stopEffect('theme', 'theme'));
+  app.delete('/api/tier7/theme', requireTier9, stopEffect('theme', 'theme'));
 
-  app.post('/api/tier7/crown', requireTier7, (req, res) => {
+  app.post('/api/tier7/crown', requireTier9, (req, res) => {
     const p = parseCrown(req.body);
     if (!p.ok) return bad(res, 400, p.error);
     const db = readDB();
@@ -895,9 +896,9 @@ function mount(app, deps) {
     broadcast(db, { kind: 'announce', title: 'A new crown', text: `${rec.username} is wearing the crown!`, by: req.session.user });
     res.status(201).json({ ok: true, effects: snapshot(db) });
   });
-  app.delete('/api/tier7/crown', requireTier7, stopEffect('crown', 'crown'));
+  app.delete('/api/tier7/crown', requireTier9, stopEffect('crown', 'crown'));
 
-  app.post('/api/tier7/bounties', requireTier7, (req, res) => {
+  app.post('/api/tier7/bounties', requireTier9, (req, res) => {
     const p = parseBounty(req.body);
     if (!p.ok) return bad(res, 400, p.error);
     const db = readDB();
@@ -906,7 +907,7 @@ function mount(app, deps) {
     if (throttle(db, res, now)) return;
     const rec = findUser(db, p.username);
     if (!rec) return bad(res, 404, 'No account with that username exists.');
-    if (isTier7(rec.username)) return bad(res, 400, 'You can’t put a bounty on a Severity.');
+    if (isTier9(rec.username)) return bad(res, 400, 'You can’t put a bounty on a Severity.');
     if (isJailed(rec) || accountBlockReason(rec)) return bad(res, 400, 'That account can’t be hunted right now.');
     const s = getState(db);
     if (s.bounties.some(b => lower(b.target) === lower(rec.username))) return bad(res, 409, 'They already have a bounty. Remove it first.');
@@ -919,7 +920,7 @@ function mount(app, deps) {
     broadcast(db, { kind: 'announce', title: 'Wanted', text: `${rec.username} has a ${p.amount} Seal bounty. Catch them while they’re online!`, by: req.session.user });
     res.status(201).json({ ok: true, id: b.id });
   });
-  app.delete('/api/tier7/bounties/:id', requireTier7, (req, res) => {
+  app.delete('/api/tier7/bounties/:id', requireTier9, (req, res) => {
     const db = readDB();
     const s = getState(db);
     const b = s.bounties.find(x => x.id === req.params.id);
@@ -959,20 +960,20 @@ function mount(app, deps) {
   });
 
   /* ---- 3. moderation ---- */
-  app.post('/api/tier7/shadow-mutes', requireTier7, (req, res) => {
+  app.post('/api/tier7/shadow-mutes', requireTier9, (req, res) => {
     const p = parseShadowMute(req.body);
     if (!p.ok) return bad(res, 400, p.error);
     const db = readDB();
     const rec = findUser(db, p.username);
     if (!rec) return bad(res, 404, 'No account with that username exists.');
-    if (isTier7(rec.username)) return bad(res, 400, 'You can’t shadow-mute a Severity.');
+    if (isTier9(rec.username)) return bad(res, 400, 'You can’t shadow-mute a Severity.');
     const now = Date.now();
     getState(db).shadowMuted[lower(rec.username)] = { by: req.session.user, at: now, until: p.minutes ? now + p.minutes * MIN : null, reason: p.reason };
     audit(db, req.session.user, 'shadow-mute', rec.username, (p.minutes ? p.minutes + 'm' : 'until lifted') + (p.reason ? ': ' + p.reason : ''));
     writeDB(db);
     res.status(201).json({ ok: true });
   });
-  app.delete('/api/tier7/shadow-mutes/:username', requireTier7, (req, res) => {
+  app.delete('/api/tier7/shadow-mutes/:username', requireTier9, (req, res) => {
     const db = readDB();
     const s = getState(db);
     const key = lower(req.params.username);
@@ -989,7 +990,7 @@ function mount(app, deps) {
     return room;
   };
   const roomPush = (db, roomId) => broadcast(db, Object.assign({ kind: 'room-mode', roomId }, roomRule(db, roomId, Date.now())));
-  app.post('/api/tier7/rooms/:id/slow', requireTier7, (req, res) => {
+  app.post('/api/tier7/rooms/:id/slow', requireTier9, (req, res) => {
     const r = readNumber(req.body && req.body.seconds, LIMITS.slowSeconds, 'Seconds', { integer: true });
     if (r.error) return bad(res, 400, r.error);
     const db = readDB();
@@ -1002,7 +1003,7 @@ function mount(app, deps) {
     roomPush(db, room.id);
     res.json({ ok: true });
   });
-  app.post('/api/tier7/rooms/:id/freeze', requireTier7, (req, res) => {
+  app.post('/api/tier7/rooms/:id/freeze', requireTier9, (req, res) => {
     const r = readNumber(req.body && req.body.minutes, LIMITS.freezeMinutes, 'Minutes', { integer: true });
     if (r.error) return bad(res, 400, r.error);
     const db = readDB();
@@ -1015,7 +1016,7 @@ function mount(app, deps) {
     roomPush(db, room.id);
     res.json({ ok: true });
   });
-  app.delete('/api/tier7/rooms/:id/freeze', requireTier7, (req, res) => {
+  app.delete('/api/tier7/rooms/:id/freeze', requireTier9, (req, res) => {
     const db = readDB();
     const room = roomOr404(db, res, req.params.id);
     if (!room) return;
@@ -1028,7 +1029,7 @@ function mount(app, deps) {
     res.json({ ok: true });
   });
 
-  app.post('/api/tier7/signup-lock', requireTier7, (req, res) => {
+  app.post('/api/tier7/signup-lock', requireTier9, (req, res) => {
     const r = readNumber(req.body && req.body.minutes, LIMITS.signupLockMinutes, 'Minutes', { integer: true });
     if (r.error) return bad(res, 400, r.error);
     const db = readDB();
@@ -1039,7 +1040,7 @@ function mount(app, deps) {
     writeDB(db);
     res.status(201).json({ ok: true, signupLock: signupLockView(db, now) });
   });
-  app.delete('/api/tier7/signup-lock', requireTier7, (req, res) => {
+  app.delete('/api/tier7/signup-lock', requireTier9, (req, res) => {
     const db = readDB();
     const s = getState(db);
     if (!signupLockView(db, Date.now())) return bad(res, 404, 'Sign-ups aren’t locked.');
@@ -1049,7 +1050,7 @@ function mount(app, deps) {
     res.json({ ok: true });
   });
 
-  app.post('/api/tier7/audit/:id/undo', requireTier7, (req, res) => {
+  app.post('/api/tier7/audit/:id/undo', requireTier9, (req, res) => {
     const db = readDB();
     const entry = (db.auditLog || []).find(e => e.id === req.params.id);
     if (!entry) return bad(res, 404, 'That log entry no longer exists.');
@@ -1064,7 +1065,7 @@ function mount(app, deps) {
   });
 
   /* ---- 4. quality of life ---- */
-  app.post('/api/tier7/ghost', requireTier7, (req, res) => {
+  app.post('/api/tier7/ghost', requireTier9, (req, res) => {
     const db = readDB();
     const rec = findUser(db, req.session.user);
     if (!rec) return bad(res, 404, 'No such account.');
@@ -1073,7 +1074,7 @@ function mount(app, deps) {
     res.json({ ok: true, ghost: rec.ghost });
   });
 
-  app.post('/api/tier7/schedule', requireTier7, (req, res) => {
+  app.post('/api/tier7/schedule', requireTier9, (req, res) => {
     const db = readDB();
     const now = Date.now();
     const s = getState(db);
@@ -1086,7 +1087,7 @@ function mount(app, deps) {
     writeDB(db);
     res.status(201).json({ ok: true, schedules: s.schedules.map(x => scheduleView(x, now)) });
   });
-  app.post('/api/tier7/schedule/:id/toggle', requireTier7, (req, res) => {
+  app.post('/api/tier7/schedule/:id/toggle', requireTier9, (req, res) => {
     const db = readDB();
     const now = Date.now();
     const s = getState(db);
@@ -1101,7 +1102,7 @@ function mount(app, deps) {
     writeDB(db);
     res.json({ ok: true, schedules: s.schedules.map(x => scheduleView(x, now)) });
   });
-  app.delete('/api/tier7/schedule/:id', requireTier7, (req, res) => {
+  app.delete('/api/tier7/schedule/:id', requireTier9, (req, res) => {
     const db = readDB();
     const s = getState(db);
     const before = s.schedules.length;
@@ -1112,7 +1113,7 @@ function mount(app, deps) {
     res.json({ ok: true, schedules: s.schedules.map(x => scheduleView(x, Date.now())) });
   });
 
-  app.post('/api/tier7/spotlight', requireTier7, (req, res) => {
+  app.post('/api/tier7/spotlight', requireTier9, (req, res) => {
     const db = readDB();
     sweepNow(db);
     const p = parseSpotlight(req.body, db.games);
@@ -1124,7 +1125,7 @@ function mount(app, deps) {
     broadcast(db, { kind: 'announce', title: 'Game Spotlight', text: `${p.gameName} is in the spotlight: +${p.bonusPerMinute} bonus Seals per minute played!`, by: req.session.user });
     res.status(201).json({ ok: true, effects: snapshot(db) });
   });
-  app.delete('/api/tier7/spotlight', requireTier7, stopEffect('spotlight', 'game spotlight'));
+  app.delete('/api/tier7/spotlight', requireTier9, stopEffect('spotlight', 'game spotlight'));
 
   return { broadcast: payload => broadcast(readDB(), payload), snapshot, tick, announce };
 }
