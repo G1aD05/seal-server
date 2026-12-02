@@ -25,6 +25,7 @@ const os = require('os');
 const market = require('./market');
 const adminAbuse = require('./admin-abuse');
 const tier7 = require('./tier7');
+const schoolSafe = require('./school-safe');
 let tier7Hub = null; // set when the Severity routes are mounted (see below)
 const mountWorlds = require('./worlds');
 const { attachScreenLink } = require('./screenlink-server');
@@ -1533,8 +1534,16 @@ app.use((req, res, next) => {
 // publishes/clears the banner we push the new value down each of
 // these instead of making clients poll or refresh.
 const bannerClients = new Set();
-function broadcastBanner(banner) {
-  const payload = `data: ${JSON.stringify(banner)}\n\n`;
+// What visitors actually see: the admin banner, with a notice in front of it while School-safe mode is on.
+// The notice can't be dismissed (locked), so it stays on screen as long as the mode does.
+function effectiveBanner(db) {
+  const own = db.banner || { active: false, text: '', type: 'info' };
+  if (!schoolSafe.isOn(db)) return own;
+  const notice = 'School-safe mode is on: the site is temporarily locked down for school use. Some words are blocked in chat and usernames.';
+  return { active: true, type: 'warning', locked: true, text: own.active && own.text ? notice + ' \u2014 ' + own.text : notice };
+}
+function broadcastBanner() {
+  const payload = `data: ${JSON.stringify(effectiveBanner(readDB()))}\n\n`;
   for (const res of bannerClients) res.write(payload);
 }
 
@@ -1737,6 +1746,10 @@ app.post('/api/register', (req, res) => {
   // Signup Lock (Severity): new accounts are paused. Staff names set by the site owner still get in.
   const signupLocked = tier7.signupLockError(db, Date.now());
   if (signupLocked && !isTier3(username) && !isTier9(username)) return res.status(403).json({ error: signupLocked, signupLocked: true });
+  // School-safe mode (Administrator+): no blocked words in new usernames. Staff names set by the site owner are exempt.
+  if (schoolSafe.nameBlocked(db, username) && !isTier3(username) && !isTier7(username)) {
+    return res.status(400).json({ error: schoolSafe.NAME_ERROR, schoolSafe: true });
+  }
   if (db.users[key]) return res.status(409).json({ error: 'Username already taken.' });
   const dev = requestDevice(req);
   const devBan = deviceBanFor(db, dev, username); // staff names are exempt, like at login
@@ -1855,7 +1868,7 @@ app.get('/api/session', (req, res) => {
 
 // ── global banner ─────────────────────────────────────────────
 app.get('/api/banner', (req, res) => {
-  res.json(readDB().banner);
+  res.json(effectiveBanner(readDB()));
 });
 
 app.get('/api/whitelist', (req, res) => {
@@ -1889,7 +1902,7 @@ app.get('/api/banner/stream', (req, res) => {
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive'
   });
-  res.write(`data: ${JSON.stringify(readDB().banner)}\n\n`);
+  res.write(`data: ${JSON.stringify(effectiveBanner(readDB()))}\n\n`);
 
   bannerClients.add(res);
   const keepAlive = setInterval(() => res.write(': ping\n\n'), 25000);
@@ -2261,6 +2274,7 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
   if (isMuted(record)) {
     return res.status(403).json({ error: record.muteReason ? `You're muted: ${record.muteReason}` : "You're muted." });
   }
+  if (schoolSafe.textBlocked(db, text)) return res.status(400).json({ error: schoolSafe.CHAT_ERROR, schoolSafe: true });
 
   const denied = chatRoomAccessError(db, roomId, req.session.user);
   if (denied) return res.status(denied.status).json({ error: denied.error });
@@ -2451,6 +2465,7 @@ app.put('/api/chat/messages/:id', requireLogin, (req, res) => {
   if (text.length > CHAT_MAX_LENGTH) return res.status(400).json({ error: `Messages are limited to ${CHAT_MAX_LENGTH} characters.` });
   const record = db.users[req.session.user.toLowerCase()];
   if (!record || isMuted(record)) return res.status(403).json({ error: "You're muted." });
+  if (schoolSafe.textBlocked(db, text)) return res.status(400).json({ error: schoolSafe.CHAT_ERROR, schoolSafe: true });
   const denied = chatRoomAccessError(db, msg.roomId, req.session.user);
   if (denied) return res.status(denied.status).json({ error: denied.error });
   msg.text = text;
@@ -2829,7 +2844,7 @@ app.get('/api/events', (req, res) => {
   const db = readDB();
   const named = name => ({ write: chunk => res.write(String(chunk).replace(/^data:/, 'event: ' + name + '\ndata:')) });
   const banner = named('banner'), popup = named('popup'), customize = named('customize');
-  banner.write(`data: ${JSON.stringify(db.banner)}\n\n`);
+  banner.write(`data: ${JSON.stringify(effectiveBanner(db))}\n\n`);
   popup.write(`data: ${JSON.stringify(db.popup)}\n\n`);
   customize.write(`data: ${JSON.stringify(db.customize)}\n\n`);
   bannerClients.add(banner); popupClients.add(popup); customizeClients.add(customize);
@@ -3464,6 +3479,7 @@ tier7Hub = tier7.mount(app, {
   configuredFrontmen: () => CACHED_TIER6 || [],
   isReady: () => !!CACHED_DB
 });
+schoolSafe.mount(app, { readDB, writeDB, requireTier7, audit, onToggle: () => broadcastBanner() });
 
 // Take Seals away from an account (the counterpart of /api/admin/give-seals).
 // The balance never goes below 0; the amount actually removed is what's logged.
