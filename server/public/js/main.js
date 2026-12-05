@@ -2486,7 +2486,9 @@ function renderAdminUsersTable() {
     // (and can escalate another Tier 3 too). Banning/suspending a Tier 4
     // takes an Overseer, and nobody can ban or suspend an Overseer.
     const isSelf = !!(CURRENT_USER && CURRENT_USER.username && CURRENT_USER.username.toLowerCase() === u.username.toLowerCase());
-    const canModerate = viewerIsTier4 && !u.isOverseer && (!u.isTier4 || viewerIsOverseer);
+    const viewerIsSeverity = !!(CURRENT_USER && CURRENT_USER.isTier9);
+    // Severity can moderate anyone below it (not another Severity); the server enforces this too.
+    const canModerate = viewerIsTier4 && ((viewerIsSeverity && !u.isTier9) || (!u.isOverseer && (!u.isTier4 || viewerIsOverseer)));
     if (canModerate) {
       actions.push(u.banned ? btn('unban', 'Unban') : btn('ban', 'Ban', 'danger'));
       actions.push(status === 'suspended' ? btn('unsuspend', 'Unsuspend') : btn('suspend', 'Suspend'));
@@ -2509,7 +2511,7 @@ function renderAdminUsersTable() {
       actions.push(btn('reset-password', 'Reset password'));
     }
     // Permanently deleting an account is Frontman-only (the server enforces it too).
-    if (CURRENT_USER && CURRENT_USER.isTier6 && !isSelf && !u.isTier6) actions.push(btn('delete', 'Delete', 'danger'));
+    if (CURRENT_USER && CURRENT_USER.isTier6 && !isSelf && (!u.isTier6 || (viewerIsSeverity && !u.isTier9))) actions.push(btn('delete', 'Delete', 'danger'));
 
     const checked = ADMIN_USERS_SELECTED.has(u.username.toLowerCase());
     return `<tr${checked ? ' class="selected"' : ''}>

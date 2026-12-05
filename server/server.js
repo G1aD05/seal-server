@@ -1020,6 +1020,13 @@ function isTier9(username) {
   if (!username) return false;
   return (CACHED_TIER9 || []).some(a => a.toLowerCase() === username.toLowerCase());
 }
+// Severity (Tier 9) outranks every other account, so none of the "can't act on staff" protections
+// apply to a Severity acting on anyone below it (Goat, Administrator+, Frontman, Overseer, Tier 4...).
+// Another Severity is the same tier, not below, so those protections (and the self-protections)
+// still hold between Severity accounts.
+function severityOver(actor, target) {
+  return isTier9(actor) && !isTier9(target);
+}
 function isTier4(username) {
   if (!username) return false;
   if (isOverseer(username)) return true;
@@ -3520,18 +3527,20 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
   if (lower === req.session.user.toLowerCase()) {
     return res.status(400).json({ error: "You can't delete your own account." });
   }
-  if (isTier6(name)) {
+  if (isTier6(name) && !severityOver(req.session.user, name)) {
     return res.status(400).json({ error: "Can't delete a Frontman account." });
   }
   const sameName = a => String(a).toLowerCase() === lower;
-  if ((CACHED_OVERSEER || []).some(sameName) || (CACHED_TIER4 || []).some(sameName) || readAdmins().some(sameName)) {
+  if ((CACHED_OVERSEER || []).some(sameName) || (CACHED_TIER4 || []).some(sameName) || (CACHED_TIER6 || []).some(sameName) || (CACHED_TIER7 || []).some(sameName) || (CACHED_TIER8 || []).some(sameName) || (CACHED_TIER9 || []).some(sameName) || readAdmins().some(sameName)) {
     return res.status(400).json({ error: 'That account\u2019s tier is set by the site owner (env var / data file). Remove it there first, otherwise the next person to register that username would inherit it.' });
   }
 
   // Strip every in-app role / permission grant so a re-registered username starts clean.
-  for (const key of ['tier1Admins', 'tier2Users', 'tier2Mods', 'tier3Admins', 'tier4Admins', 'overseerAdmins', 'audioSenders', 'ringUploaders', 'imageUploaders']) {
+  for (const key of ['tier1Admins', 'tier2Users', 'tier2Mods', 'tier3Admins', 'tier4Admins', 'overseerAdmins', 'frontmanAdmins', 'audioSenders', 'ringUploaders', 'imageUploaders']) {
     if (Array.isArray(db[key])) db[key] = db[key].filter(u => !sameName(u));
   }
+  // A temporary Frontman grant (Severity) goes too, or a re-registered username would inherit it until it expires.
+  if (db.tier7 && Array.isArray(db.tier7.tempFrontmen)) db.tier7.tempFrontmen = db.tier7.tempFrontmen.filter(t => !sameName(t.username));
   db.friendRequests = (db.friendRequests || []).filter(r => !sameName(r.from) && !sameName(r.to));
   db.profileComments = (db.profileComments || []).filter(c => !sameName(c.profileUsername));
   resolveEscalations(db, name, 'deleted', req.session.user, 'Account deleted');
@@ -4273,8 +4282,8 @@ app.post('/api/admin/users/:username/ban', requireTier4, (req, res) => {
   const db = readDB();
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
-  // Goat (tier 8) and Severity (tier 9) can ban every tier except each other; nobody else can touch an Overseer or above.
-  if (isTier8(record.username)) return res.status(400).json({ error: "Can't ban a Goat or Severity." });
+  // Goat (tier 8) and Severity (tier 9) can ban every tier except each other (a Severity can also ban a Goat); nobody else can touch an Overseer or above.
+  if (isTier8(record.username) && !severityOver(req.session.user, record.username)) return res.status(400).json({ error: "Can't ban a Goat or Severity." });
   if (isOverseer(record.username) && !isTier8(req.session.user)) return res.status(400).json({ error: "Can't ban an Overseer." });
   if (isTier4(record.username) && !isOverseer(req.session.user)) {
     return res.status(403).json({ error: 'Only an Overseer can ban a Tier 4 admin.' });
@@ -4319,7 +4328,7 @@ app.post('/api/admin/users/:username/device-ban', requireTier4, (req, res) => {
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
   if (record.username.toLowerCase() === req.session.user.toLowerCase()) return res.status(400).json({ error: "You can't device-ban yourself." });
-  if (isOverseer(record.username)) return res.status(400).json({ error: "Can't ban an Overseer." });
+  if (isOverseer(record.username) && !severityOver(req.session.user, record.username)) return res.status(400).json({ error: "Can't ban an Overseer." });
   if (isTier4(record.username) && !isOverseer(req.session.user)) {
     return res.status(403).json({ error: 'Only an Overseer can ban a Tier 4 admin.' });
   }
@@ -4416,7 +4425,7 @@ app.post('/api/admin/users/:username/ip-ban', requireTier4, (req, res) => {
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
   if (record.username.toLowerCase() === req.session.user.toLowerCase()) return res.status(400).json({ error: "You can't IP-ban yourself." });
-  if (isOverseer(record.username)) return res.status(400).json({ error: "Can't ban an Overseer." });
+  if (isOverseer(record.username) && !severityOver(req.session.user, record.username)) return res.status(400).json({ error: "Can't ban an Overseer." });
   if (isTier4(record.username) && !isOverseer(req.session.user)) {
     return res.status(403).json({ error: 'Only an Overseer can ban a Tier 4 admin.' });
   }
@@ -4499,7 +4508,7 @@ app.post('/api/admin/users/:username/jail', requireTier4, (req, res) => {
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
   if (record.username.toLowerCase() === req.session.user.toLowerCase()) return res.status(400).json({ error: "You can't jail yourself." });
-  if (isOverseer(record.username)) return res.status(400).json({ error: "Can't jail an Overseer." });
+  if (isOverseer(record.username) && !severityOver(req.session.user, record.username)) return res.status(400).json({ error: "Can't jail an Overseer." });
   if (isTier4(record.username) && !isOverseer(req.session.user)) {
     return res.status(403).json({ error: 'Only an Overseer can jail a Tier 4 admin.' });
   }
@@ -4530,7 +4539,7 @@ app.post('/api/admin/users/:username/suspend', requireTier4, (req, res) => {
   const db = readDB();
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
-  if (isOverseer(record.username)) return res.status(400).json({ error: "Can't suspend an Overseer." });
+  if (isOverseer(record.username) && !severityOver(req.session.user, record.username)) return res.status(400).json({ error: "Can't suspend an Overseer." });
   if (isTier4(record.username) && !isOverseer(req.session.user)) {
     return res.status(403).json({ error: 'Only an Overseer can suspend a Tier 4 admin.' });
   }
@@ -4601,7 +4610,7 @@ app.post('/api/admin/users/:username/reset-password', requireTier3, (req, res) =
   const record = findManagedUser(db, res, req.params.username);
   if (!record) return;
   // Goat and Severity accounts can't be password-reset by anyone, themselves included.
-  if (isTier8(record.username)) return res.status(403).json({ error: "A Goat or Severity account's password can't be reset." });
+  if (isTier8(record.username) && !severityOver(req.session.user, record.username)) return res.status(403).json({ error: "A Goat or Severity account's password can't be reset." });
   if (blockedByHigherTier(req, res, record)) return;
   const newPassword = (req.body && req.body.newPassword) || '';
   if (newPassword.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
