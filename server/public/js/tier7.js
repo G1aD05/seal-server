@@ -450,3 +450,142 @@
   }
   window.addEventListener('DOMContentLoaded', function () { if (window.Tier7Live) Tier7Live.onChange(draw); });
 })();
+
+/* Goat powers: the "Goat" group in the Admin Panel (poll veto, take shares / net worth, tax, revoke chat)
+ * and the taxed player's "pay up" bar. Server side: server/goat-powers.js. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var req = function (path, method, body) {
+    return API._req(path, { method: method || 'GET', body: body === undefined ? undefined : JSON.stringify(body) });
+  };
+  var fmt = function (n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+
+  /* ---- the taxed player: a bar with a Pay button ---- */
+  var bar = null;
+  function drawTax(t) {
+    if (!t || !(t.owed > 0)) { if (bar) { bar.remove(); bar = null; } return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'goat-tax-bar';
+      bar.innerHTML = '<span class="goat-tax-text"></span><button type="button" class="btn-primary goat-tax-pay">Pay</button><span class="goat-tax-err"></span>';
+      document.body.appendChild(bar);
+      bar.querySelector('.goat-tax-pay').addEventListener('click', function () {
+        var err = bar.querySelector('.goat-tax-err');
+        err.textContent = '';
+        req('/api/tax/pay', 'POST', {}).then(function (r) { drawTax({ owed: r.owed }); if (r.owed > 0) loadTax(); })
+          .catch(function (e) { err.textContent = e.message || String(e); });
+      });
+    }
+    bar.querySelector('.goat-tax-text').textContent = 'You owe ' + fmt(t.owed) + ' Seals in tax' + (t.reason ? ' (' + t.reason + ')' : '') + '. Until it is paid you can’t play games or chat.';
+  }
+  function loadTax() {
+    return fetch('/api/tax', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(drawTax).catch(function () {});
+  }
+  function onGoat(e) {
+    var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+    if (d && d.kind === 'tax') loadTax();
+  }
+  function startTax() {
+    loadTax();
+    if (typeof SiteEvents !== 'undefined') SiteEvents.on('goat', onGoat);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startTax); else startTax();
+
+  /* ---- admin panel group ---- */
+  var T = 'Goat — ';
+  function sec(title, desc, inner) {
+    return '<div class="admin-divider"></div><label class="field-label">' + T + title + '</label>' +
+      (desc ? '<p class="modal-subtitle" style="margin-bottom:12px;">' + desc + '</p>' : '') +
+      '<div class="overseer-box">' + inner + '<p class="form-error hidden" data-err></p><p class="form-success hidden" data-ok></p></div>';
+  }
+  var inp = function (id, ph, type, extra) { return '<input type="' + (type || 'text') + '" id="gt-' + id + '" placeholder="' + ph + '" ' + (extra || '') + ' style="flex:1;min-width:110px;">'; };
+  var row = function () { return '<div class="overseer-row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">' + Array.prototype.join.call(arguments, '') + '</div>'; };
+  var btn = function (id, text, ghost) { return '<button class="' + (ghost ? 'btn-ghost' : 'btn-primary') + '" style="width:auto;" id="gt-' + id + '" type="button">' + text + '</button>'; };
+  var val = function (id) { var el = $('gt-' + id); return el ? el.value : ''; };
+  var userRow = function (left, right) { return '<div class="granted-user-row"><span>' + left + '</span>' + right + '</div>'; };
+
+  function box(id) { var b = $('gt-' + id); return b ? b.closest('.overseer-box') : null; }
+  function say(id, ok, text) {
+    var b = box(id); if (!b) return;
+    var err = b.querySelector('[data-err]'), good = b.querySelector('[data-ok]');
+    err.classList.add('hidden'); good.classList.add('hidden');
+    var el = ok ? good : err; el.textContent = text; el.classList.remove('hidden');
+  }
+  function wire(id, fn, okText, after) {
+    var b = $('gt-' + id);
+    if (!b) return;
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      Promise.resolve().then(fn).then(function (r) { say(id, true, typeof okText === 'function' ? okText(r) : okText); if (after) after(r); })
+        .catch(function (e) { say(id, false, e.message || String(e)); })
+        .then(function () { b.disabled = false; });
+    });
+  }
+
+  function loadPolls() {
+    return req('/api/goat/polls').then(function (list) {
+      var el = $('gt-polls');
+      if (!el) return;
+      el.innerHTML = list.slice(0, 15).map(function (p) {
+        var state = p.vetoed ? 'vetoed by ' + esc(p.vetoedBy) : p.closed ? 'closed' : 'open';
+        var action = p.vetoed ? '' : p.byOwner ? '<span class="owner-tag">owner’s poll</span>' : '<button type="button" class="btn-ghost" data-gt-veto="' + esc(p.id) + '" style="width:auto;">Veto</button>';
+        return userRow('<b>' + esc(p.question) + '</b> <small>by ' + esc(p.createdBy || '?') + ' · ' + state + ' · ' + p.votes + ' votes</small>', action);
+      }).join('') || '<p class="modal-subtitle">No polls.</p>';
+    }).catch(function () {});
+  }
+  function loadTaxed() {
+    return req('/api/goat/tax').then(function (list) {
+      var el = $('gt-taxed'); if (!el) return;
+      el.innerHTML = list.map(function (t) { return userRow(esc(t.username) + ' owes <b>' + fmt(t.owed) + '</b> <small>' + esc(t.reason) + '</small>', '<button type="button" class="btn-ghost" data-gt-waive="' + esc(t.username) + '" style="width:auto;">Waive</button>'); }).join('') || '<p class="modal-subtitle">Nobody owes tax.</p>';
+    }).catch(function () {});
+  }
+  function loadRevoked() {
+    return req('/api/goat/chat-revoked').then(function (list) {
+      var el = $('gt-revoked'); if (!el) return;
+      el.innerHTML = list.map(function (t) { return userRow(esc(t.username) + ' <small>' + esc(t.reason) + '</small>', '<button type="button" class="btn-ghost" data-gt-restore="' + esc(t.username) + '" style="width:auto;">Give chat back</button>'); }).join('') || '<p class="modal-subtitle">Nobody’s chat is revoked.</p>';
+    }).catch(function () {});
+  }
+
+  function setup() {
+    var panel = $('tier3-panel');
+    if (!panel || $('gt-polls')) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      sec('Veto polls', 'Cancel a poll an admin made: it closes at once and disappears for everyone. A poll made by the owner (a Severity) can’t be vetoed.', '<div id="gt-polls" class="granted-user-list"></div>') +
+      sec('Take shares or net worth', 'Takes a player’s shares (all of them, or just one stock), or their whole net worth: every share and all their Seals. It can’t be undone.',
+        row(inp('seize-user', 'Username'), inp('seize-symbol', 'Stock symbol (optional, shares only)')) +
+        row('<select id="gt-seize-what" style="flex:1;min-width:130px;"><option value="shares">Take shares</option><option value="networth">Take net worth (shares + Seals)</option></select>', btn('seize-go', 'Take'))) +
+      sec('Tax', 'Tax a player from 1 to 1,000,000,000,000,000 Seals. Until they pay it they can’t play games or chat. You can waive it.',
+        row(inp('tax-user', 'Username'), inp('tax-amount', 'Amount (1 to 1 quadrillion)', 'number', 'min="1" max="1000000000000000" step="any"')) +
+        row(inp('tax-reason', 'Reason (optional)')) + row(btn('tax-go', 'Levy tax')) + '<div id="gt-taxed" class="granted-user-list"></div>') +
+      sec('Revoke chat', 'Takes a player’s chat away until you give it back. They can still read.',
+        row(inp('rv-user', 'Username'), inp('rv-reason', 'Reason (optional)')) + row(btn('rv-go', 'Revoke chat')) + '<div id="gt-revoked" class="granted-user-list"></div>');
+    panel.appendChild(wrap);
+
+    wire('seize-go', function () {
+      var what = val('seize-what');
+      if (what === 'networth' && !confirm('Take ' + val('seize-user') + '’s entire net worth (all shares and Seals)?')) return Promise.reject(new Error('Cancelled.'));
+      return req('/api/goat/market/seize', 'POST', { username: val('seize-user'), what: what, symbol: what === 'shares' ? val('seize-symbol') : '' });
+    }, function (r) { return 'Taken: ' + (Object.keys(r.shares).length ? Object.keys(r.shares).map(function (k) { return r.shares[k] + ' ' + k; }).join(', ') : 'no shares') + (r.seals > 0 ? ' and ' + fmt(r.seals) + ' Seals' : '') + '.'; });
+    wire('tax-go', function () { return req('/api/goat/tax', 'POST', { username: val('tax-user'), amount: val('tax-amount'), reason: val('tax-reason') }); }, function (r) { return 'Taxed. They now owe ' + fmt(r.owed) + '.'; }, loadTaxed);
+    wire('rv-go', function () { return req('/api/goat/chat-revoke', 'POST', { username: val('rv-user'), reason: val('rv-reason') }); }, 'Chat revoked.', loadRevoked);
+
+    // The panel organizer moves these sections around, so listen on the document rather than the panel.
+    document.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.getAttribute) return;
+      var id;
+      if ((id = t.getAttribute('data-gt-veto'))) {
+        if (!confirm('Veto this poll? It closes now and can’t be brought back.')) return;
+        req('/api/goat/polls/' + encodeURIComponent(id) + '/veto', 'POST', {}).then(loadPolls).catch(function (err) { alert(err.message || String(err)); });
+      } else if ((id = t.getAttribute('data-gt-waive'))) {
+        req('/api/goat/tax/waive', 'POST', { username: id }).then(loadTaxed).catch(function (err) { alert(err.message || String(err)); });
+      } else if ((id = t.getAttribute('data-gt-restore'))) {
+        req('/api/goat/chat-revoke/' + encodeURIComponent(id), 'DELETE').then(loadRevoked).catch(function (err) { alert(err.message || String(err)); });
+      }
+    });
+    loadPolls(); loadTaxed(); loadRevoked();
+  }
+  window.GoatAdmin = { setup: setup };
+})();

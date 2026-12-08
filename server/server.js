@@ -25,6 +25,7 @@ const os = require('os');
 const market = require('./market');
 const adminAbuse = require('./admin-abuse');
 const tier7 = require('./tier7');
+const goatPowers = require('./goat-powers');
 const schoolSafe = require('./school-safe');
 let tier7Hub = null; // set when the Severity routes are mounted (see below)
 const mountWorlds = require('./worlds');
@@ -1535,6 +1536,11 @@ app.use((req, res, next) => {
   }
   res.status(200).type('html').send(JAIL_PAGE_HTML);
 });
+
+// ── Goat: unpaid tax and chat revokes ───────────────────────────
+// Unpaid tax blocks the games (/1/*, playtime pings); unpaid tax or a chat revoke blocks every chat write.
+// Runs before the routes, like the jail check above. Paying the tax and reading chat stay open.
+app.use(goatPowers.enforcement(readDB));
 
 // ── live banner updates (Server-Sent Events) ──────────────────
 // Every connected tab keeps one open GET request; when an admin
@@ -3486,6 +3492,11 @@ tier7Hub = tier7.mount(app, {
   configuredFrontmen: () => CACHED_TIER6 || [],
   isReady: () => !!CACHED_DB
 });
+// Goat powers: veto polls (not the owner's), take shares / net worth, tax, revoke chat. See goat-powers.js.
+goatPowers.mount(app, {
+  readDB, writeDB, requireLogin, requireTier8, audit, addNotification, sendToUser, isTier8, isTier9, ledger,
+  onPollsChanged: () => notifyAllOnline('poll-update', {})
+});
 schoolSafe.mount(app, { readDB, writeDB, requireTier7, audit, onToggle: () => broadcastBanner() });
 
 // Take Seals away from an account (the counterpart of /api/admin/give-seals).
@@ -3790,7 +3801,7 @@ function pollView(p, username, forceResults) {
     createdAt: p.createdAt
   };
   if (showResults) view.totalVotes = Object.keys(p.votes).length;
-  if (forceResults) view.createdBy = p.createdBy;
+  if (forceResults) { view.createdBy = p.createdBy; view.vetoedBy = p.vetoed ? p.vetoed.by : null; }
   return view;
 }
 

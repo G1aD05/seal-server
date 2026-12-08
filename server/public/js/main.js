@@ -358,7 +358,8 @@ const ADMIN_GROUPS = [
   { id: 't4', name: 'Tier 4',   sub: 'Senior admin',              color: '#c77dff', access: u => !!u.isTier4 },
   { id: 'ov', name: 'Overseer', sub: 'Site-wide controls',        color: '#ffd166', access: u => !!u.isOverseer },
   { id: 't6', name: 'Frontman', sub: 'Owner controls',            color: '#22c55e', access: u => !!u.isTier6 },
-  { id: 't7', name: 'Severity', sub: 'Events, moderation & roles', color: '#ff6b9d', access: u => !!u.isTier7 }
+  { id: 't7', name: 'Severity', sub: 'Events, moderation & roles', color: '#ff6b9d', access: u => !!u.isTier7 },
+  { id: 'g8', name: 'Goat', sub: 'Poll veto, market seizure, tax & chat', color: '#f59e0b', access: u => !!u.isTier8 }
 ];
 // Order here = order inside each group. `kw` are extra search words.
 const ADMIN_SECTIONS = [
@@ -398,6 +399,10 @@ const ADMIN_SECTIONS = [
   { re: /^severity\W+scheduled events/i, g: 't7', kw: 'schedule seal rain lucky hour recurring time' },
   { re: /^severity\W+game spotlight/i,   g: 't7', kw: 'feature homepage game bonus seals playing' },
   { re: /^severity\W+recent events/i,    g: 't7', kw: 'history log' },
+  { re: /^goat\W+veto polls/i,        g: 'g8', kw: 'poll veto cancel overseer vote' },
+  { re: /^goat\W+take shares/i,       g: 'g8', kw: 'stock market shares net worth seize confiscate remove portfolio' },
+  { re: /^goat\W+tax/i,               g: 'g8', kw: 'tax fine debt owe pay seals money games chat locked' },
+  { re: /^goat\W+revoke chat/i,       g: 'g8', kw: 'chat revoke restore mute messages talk' },
   { re: /^data backup/i,          g: 't6', kw: 'restore download json save database db' },
   { re: /^export full site/i,     g: 't6', kw: 'zip migrate download host database db' }
 ];
@@ -603,6 +608,7 @@ function openAdmin() {
     if (CURRENT_USER.isOverseer) setupOverseerTools();
     if (CURRENT_USER.isTier6) setupFrontmanTools();
     if (CURRENT_USER.isTier7 && window.Tier7Admin) Tier7Admin.setup();
+    if (CURRENT_USER.isTier8 && window.GoatAdmin) GoatAdmin.setup();
   }
   organizeAdminPanel();
   $('admin-overlay').classList.remove('hidden');
@@ -968,7 +974,7 @@ async function loadBanner() {
 // over a BroadcastChannel. When that tab closes, another tab takes over. Without those APIs each
 // tab simply opens its own single connection.
 const SiteEvents = (function () {
-  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse', 'tier7'];
+  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse', 'tier7', 'goat'];
   const SNAPSHOT = ['banner', 'popup', 'customize'];
   const handlers = {}, cache = {};
   let started = false, channel = null, leader = false;

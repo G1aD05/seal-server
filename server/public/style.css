@@ -3066,3 +3066,13 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
   to   { filter: drop-shadow(0 0 4px var(--t7-glow-a)) drop-shadow(0 0 12px var(--t7-glow-b)); }
 }
 @media (prefers-reduced-motion: reduce) { .tier7-name { animation: none; } }
+
+/* ── Goat tax: the "pay up" bar (see js/tier7.js) ── */
+.goat-tax-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10030;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
+  padding: 10px 14px; background: #7c2d12; color: #fff; font-size: 0.9rem;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+}
+.goat-tax-bar .goat-tax-pay { width: auto; padding: 6px 16px; }
+.goat-tax-err { color: #fecaca; font-size: 0.8rem; }
