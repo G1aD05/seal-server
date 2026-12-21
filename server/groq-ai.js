@@ -8,7 +8,8 @@ const MAX_MESSAGE_CHARS = 4000;  // per message
 const MAX_TOTAL_CHARS = 24000;   // whole conversation
 
 const SYSTEM_PROMPT = [
-  'You are Severe AI, a helpful any-question assistant.'
+  'You are Severe AI, a helpful any-question assistant.',
+  'Keep responses very short, but still make it descriptive'
 ].join(' ');
 
 function sanitizeMessages(raw) {
