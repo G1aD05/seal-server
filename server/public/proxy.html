@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<title>Browser · Seal</title>
+<title>Browser · Severe</title>
 <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
   <link rel="stylesheet" href="style.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="severe.css">
 <style>
 .tb{position:fixed;top:var(--header-h);left:0;right:0;height:52px;z-index:90;display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--bg-2);border-bottom:1px solid var(--border)}
 .tb-btn{width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--text-2);border-radius:var(--radius-sm);cursor:pointer;transition:background .15s,color .15s,transform .1s}
@@ -40,7 +38,8 @@
 <body>
 
 <header class="site-header">
-  <a class="header-logo" href="/"><span class="logo-mark" data-ic="hexagon"></span><span class="logo-text">Seal</span></a>
+  <a class="header-logo" href="/"><span class="logo-mark"><img class="logo-img" src="/images/severe-logo.png" alt="" aria-hidden="true"></span>
+      <span class="logo-text">Severe</span></a>
   <div class="header-actions">
     <button class="btn-ghost" id="open-settings">Settings</button>
   </div>
@@ -50,7 +49,7 @@
   <div class="hero-bg"><div class="hex-grid"></div></div>
   <div class="hero-content">
     <h1 class="hero-title">The open web, right here.</h1>
-    <p class="hero-sub">Type an address or a search. Pages load through a tunnel and render inside Seal, with nothing to install.</p>
+    <p class="hero-sub">Type an address or a search. Pages load through a tunnel and render inside Severe, with nothing to install.</p>
     <form class="search" id="home-form">
       <input id="home-input" type="text" placeholder="Search or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
       <button class="btn-cta" type="submit">Go</button>
@@ -504,7 +503,7 @@ async function load(input,push=true,init){
     onStage('building page…');
     const out=await render(r,final);
     if(me!==token) return;
-    swap(out); addr.value=final; document.title=new URL(final).hostname+' · Seal';
+    swap(out); addr.value=final; document.title=new URL(final).hostname+' · Severe';
     if(push){hist=hist.slice(0,hi+1); hist.push(final); hi=hist.length-1}
   }catch(e){ if(me===token) swap({html:errorDoc(url,e)}); }
   finally{ clearTimeout(dog) }
@@ -519,7 +518,7 @@ addEventListener('message',async e=>{
   const init=o=>o&&{method:o.method,headers:Object.fromEntries(o.headers),body:o.body};
   try{
     if(op==='ready') ready=true;
-    else if(op==='meta'){ if(a.title) document.title=a.title+' · Seal'; reply(1); }
+    else if(op==='meta'){ if(a.title) document.title=a.title+' · Severe'; reply(1); }
     else if(op==='go'){ load(a.u,true,init(a.o)); reply(1); }
     else if(op==='blob') reply(await blobOf(a.u));
     else if(op==='css') reply(await cssOf(a.u));
@@ -535,7 +534,7 @@ $('#addr-form').onsubmit=e=>{e.preventDefault(); load(addr.value); addr.blur()};
 document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>load(a.dataset.go));
 $('#b-back').onclick=()=>step(-1); $('#b-fwd').onclick=()=>step(1);
 $('#b-reload').onclick=()=>hist[hi]&&load(hist[hi],false);
-$('#b-home').onclick=()=>{token++; ld.classList.add('hidden'); progress(false); show(false); document.title='Browser · Seal'; $('#home-input').focus()};
+$('#b-home').onclick=()=>{token++; ld.classList.add('hidden'); progress(false); show(false); document.title='Browser · Severe'; $('#home-input').focus()};
 addr.onfocus=()=>addr.select();
 
 /* settings */

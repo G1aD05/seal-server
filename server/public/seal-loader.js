@@ -1,47 +1,40 @@
-/* Seal loading screen — dashed rings orbiting a hatched hexagon
-   (inspired by the Cloudflare dashboard loader). Self-contained: injects its own
+/* Severe loading screen — the palm from the logo, swaying. Self-contained: injects its own
    CSS + markup, shows until the page (and iframes) finish loading, then fades out.
    Manual use:  SealLoader.show()  /  SealLoader.hide()
    Skip on a page with <html data-no-loader>. */
 (function () {
   if (window.SealLoader || document.documentElement.hasAttribute('data-no-loader')) return;
-  var HEX = 'M50 20 L76 35 L76 65 L50 80 L24 65 L24 35 Z';
+  // Severe loader: the palm from the logo, swaying, with a dotted shadow underneath.
   var svg =
-    '<svg class="sl-svg" viewBox="0 0 100 100" width="260" height="260" aria-hidden="true">' +
-    '<defs>' +
-      '<pattern id="sl-hatch" patternUnits="userSpaceOnUse" width="1.6" height="1.6" patternTransform="rotate(35)">' +
-        '<path d="M0 -1V4" stroke="currentColor" stroke-width=".2" fill="none"/></pattern>' +
-      '<mask id="sl-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">' +
-        '<rect width="100" height="100" fill="white"/><path d="' + HEX + '" fill="black" stroke="black" stroke-width=".8" stroke-linejoin="round"/></mask>' +
-    '</defs>' +
-    '<g mask="url(#sl-cut)">' +
-      '<g class="sl-guides"><path d="M0 50H100M50 0V100"/></g>' +
-      '<circle class="sl-ring sl-a" pathLength="100" cx="50" cy="50" r="46"/>' +
-      '<circle class="sl-ring sl-b" pathLength="100" cx="50" cy="50" r="38"/>' +
-      '<circle class="sl-ring sl-c" pathLength="100" cx="50" cy="50" r="30"/>' +
-      '<circle class="sl-ring sl-d" pathLength="100" cx="50" cy="50" r="22"/>' +
-    '</g>' +
-    '<path class="sl-hex" d="' + HEX + '" fill="url(#sl-hatch)"/>' +
+    '<svg class="sl-svg" viewBox="0 0 72 80" width="150" height="166" aria-hidden="true">' +
+      '<defs><linearGradient id="sl-pg" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff0cf"/><stop offset=".42" stop-color="#f49bc8"/><stop offset="1" stop-color="#c58bea"/></linearGradient></defs>' +
+      '<g class="sl-palm" fill="url(#sl-pg)">' +
+        '<path d="M40 29C27 15 10 17 3 29c12-6 25-5 37 0z"/><path d="M40 29C33 13 39 3 53 0c-7 9-9 19-13 29z"/>' +
+        '<path d="M40 29C52 15 66 17 71 28c-12-5-22-4-31 1z"/><path d="M40 29C25 31 14 42 15 54c8-12 16-20 25-25z"/>' +
+        '<path d="M40 29c14 5 22 16 19 27-6-12-12-21-19-27z"/><circle cx="37.5" cy="33" r="3"/><circle cx="43.5" cy="34" r="2.7"/>' +
+        '<path d="M29 78C26 60 32 44 40 31" fill="none" stroke="url(#sl-pg)" stroke-width="5.2" stroke-linecap="round"/>' +
+      '</g>' +
+      '<g class="sl-birds" fill="none" stroke="#f49bc8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M57 10q2.5-3 5 0q2.5-3 5 0"/><path d="M63.5 4.5q2-2.4 4 0q2-2.4 4 0"/></g>' +
     '</svg>';
 
   var css =
-    '#seal-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
-      'background:radial-gradient(55% 45% at 50% 45%,rgba(15,98,240,.16),transparent 70%),#0a0a0a;color:#8c8c8c;transition:opacity .35s ease,visibility .35s}' +
+    '#seal-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;' +
+      'background:#0e0a12;color:#d0c0cd;transition:opacity .35s ease,visibility .35s}' +
+    '@media (prefers-color-scheme:light){html[data-theme="light"] #seal-loader{background:#fff0cf;color:#5d3f6b}}' +
+    'html[data-theme="light"] #seal-loader{background:#fff0cf;color:#5d3f6b}' +
     '#seal-loader.sl-out{opacity:0;visibility:hidden;pointer-events:none}' +
     '#seal-loader .sl-svg{overflow:visible}' +
-    '#seal-loader .sl-guides path{fill:none;stroke:#555;stroke-width:.2;stroke-dasharray:.65 .9}' +
-    '#seal-loader .sl-ring{fill:none;stroke-width:.5;stroke-linecap:round;stroke-dasharray:1 1.5;animation:sl-dash 6.4s linear infinite}' +
-    '#seal-loader .sl-a{stroke:#f6821f}#seal-loader .sl-b{stroke:#2c7aec;animation-delay:-1.6s}' +
-    '#seal-loader .sl-c{stroke:#f6821f;animation-delay:-3.2s}#seal-loader .sl-d{stroke:#2c7aec;animation-delay:-4.8s}' +
-    '#seal-loader .sl-hex{stroke:#f6821f;stroke-width:.5;stroke-linejoin:round;color:#f6821f}' +
-    '#seal-loader .sl-label{font:500 13px Inter,system-ui,sans-serif;letter-spacing:.02em}' +
-    '@keyframes sl-dash{to{stroke-dashoffset:-10}}' +
-    '@media (prefers-reduced-motion:reduce){#seal-loader .sl-ring{animation:none}}' +
+    '#seal-loader .sl-palm{transform-origin:29px 78px;animation:sl-sway 2.4s ease-in-out infinite}' +
+    '#seal-loader .sl-birds{animation:sl-fly 2.4s ease-in-out infinite}' +
+    '#seal-loader .sl-label{font:600 15px "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.01em}' +
+    '@keyframes sl-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3.5deg)}}' +
+    '@keyframes sl-fly{0%,100%{transform:translate(0,0)}50%{transform:translate(3px,-2px)}}' +
+    '@media (prefers-reduced-motion:reduce){#seal-loader .sl-palm,#seal-loader .sl-birds{animation:none}}' +
     '.sl-inline{display:inline-flex;flex-direction:column;align-items:center}';
 
   var style = document.createElement('style'); style.id = 'seal-loader-css'; style.textContent = css;
   var el = document.createElement('div'); el.id = 'seal-loader'; el.setAttribute('role', 'status');
-  el.innerHTML = svg + '<div class="sl-label">Loading…</div>';
+  el.innerHTML = svg + '<div class="sl-label">just a sec…</div>';
   (document.head || document.documentElement).appendChild(style);
   document.documentElement.appendChild(el);
 

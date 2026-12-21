@@ -2566,14 +2566,14 @@ app.delete('/api/chat/messages/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Built-in AI (Ollama) ────────────────────────────────────────────────
-// Signed-in users chat with a model served by Ollama (default gpt-oss:120b). Set OLLAMA_HOST (default
-// http://localhost:11434; use https://ollama.com with OLLAMA_API_KEY for Ollama's cloud), OLLAMA_MODEL,
-// AI_THINK (low|medium|high), and AI_DISABLED=1 to switch it off. The host and key never reach browsers,
-// the conversation isn't stored, and the model has no tools or access to site data.
-const { createAiService, sanitizeMessages } = require('./ollama-ai');
+// ── Built-in AI (Groq) ──────────────────────────────────────────────────
+// Signed-in users chat with a model served by Groq (default openai/gpt-oss-120b). Set GROQ_API_KEY (required),
+// GROQ_MODEL, AI_THINK (low|medium|high), GROQ_API_BASE (only for a proxy), and AI_DISABLED=1 to switch it
+// off. The scripting docs are no longer sent to the model. The key never reaches browsers, the conversation
+// isn't stored, and the model has no access to site data (only the sandbox tools in ai-tools.js).
+const { createAiService, sanitizeMessages } = require('./groq-ai');
 const AI_DISABLED = /^(1|true|yes)$/i.test(process.env.AI_DISABLED || '');
-const ai = createAiService({ host: process.env.OLLAMA_HOST, apiKey: process.env.OLLAMA_API_KEY, model: process.env.OLLAMA_MODEL || 'gpt-oss:120b', think: process.env.AI_THINK, docsFile: path.join(__dirname, 'public', 'scripting.html') });
+const ai = createAiService({ host: process.env.GROQ_API_BASE, apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b', think: process.env.AI_THINK });
 const AI_PER_MINUTE = 10, AI_MAX_CONCURRENT = 3, AI_TIMEOUT_MS = 180000;
 const aiHits = new Map(), aiBusyUsers = new Set();
 app.get('/api/ai/status', requireLogin, async (req, res) => {

@@ -5,17 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-  <title>Seal — World scripting guide</title>
+  <title>Severe — World scripting guide</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
+  <link rel="stylesheet" href="fonts/fonts.css">
   <style>
-    :root { color-scheme: light dark; --bg:#fbfbfb; --surface:#fff; --fill:#f5f5f5; --line:#e5e5e5; --text:#171717; --text-2:#525252; --text-3:#737373; --link:#1d4ed8; --note-bg:#eff6ff; --note-line:#bfdbfe; --srv-bg:#dcfce7; --srv-fg:#166534; --cli-bg:#ffedd5; --cli-fg:#9a3412; --code-bg:#f7f7f7; }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f0f0f; --surface:#171717; --fill:#1c1c1c; --line:#262626; --text:#f5f5f5; --text-2:#a3a3a3; --text-3:#8a8a8a; --link:#60a5fa; --note-bg:#172554; --note-line:#1e3a8a; --srv-bg:#14532d; --srv-fg:#86efac; --cli-bg:#431407; --cli-fg:#fdba74; --code-bg:#141414; } }
-    :root[data-theme="dark"] { color-scheme: dark; --bg:#0f0f0f; --surface:#171717; --fill:#1c1c1c; --line:#262626; --text:#f5f5f5; --text-2:#a3a3a3; --text-3:#8a8a8a; --link:#60a5fa; --note-bg:#172554; --note-line:#1e3a8a; --srv-bg:#14532d; --srv-fg:#86efac; --cli-bg:#431407; --cli-fg:#fdba74; --code-bg:#141414; }
-    :root[data-theme="light"] { color-scheme: light; }
+    :root { color-scheme: dark; --bg:#0e0a12; --surface:#181120; --fill:#1e1727; --line:#33263f; --text:#fff0cf; --text-2:#d0c0cd; --text-3:#a592af; --link:#e3b9f6; --note-bg:#2a1a3a; --note-line:#4a3860; --srv-bg:#16301f; --srv-fg:#9be7b8; --cli-bg:#3a1830; --cli-fg:#f8b6d7; --code-bg:#150f1b; }
+    :root[data-theme="light"] { color-scheme: light; --bg:#fff0cf; --surface:#fff9ea; --fill:#f9e4b4; --line:#e6cf9b; --text:#2a1233; --text-2:#5d3f6b; --text-3:#7d6089; --link:#8a2fbf; --note-bg:#f6e4fb; --note-line:#c58bea; --srv-bg:#d8f5e2; --srv-fg:#17794a; --cli-bg:#fde0ee; --cli-fg:#a8305f; --code-bg:#fff4d6; }
 
-    body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; font: 14.5px/1.65 Inter, system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; font: 15.5px/1.65 'Bricolage Grotesque', system-ui, sans-serif; }
     main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
-    h1 { margin: 0 0 4px; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; } h2 { margin: 40px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); } h3 { margin: 24px 0 4px; font-size: 16px; }
+    h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 700; } h1 { margin: 0 0 4px; font-size: 38px; letter-spacing: -0.01em; } h2 { margin: 40px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); } h3 { margin: 24px 0 4px; font-size: 16px; }
     a { color: var(--link); } p { margin: 8px 0; } .sub { color: var(--text-2); }
     code { font: 13px 'JetBrains Mono', ui-monospace, monospace; background: var(--fill); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
     pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; }

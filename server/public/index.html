@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-  <title>Seal</title>
+  <title>Severe</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
   <link rel="stylesheet" href="style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
 
   <script src="/js/seal-log.js" data-capture-errors></script>
@@ -225,8 +223,8 @@
   <!-- ===================== HEADER ===================== -->
   <header class="site-header">
     <div class="header-logo">
-      <span class="logo-mark"><i data-icon="hexagon" data-size="20"></i></span>
-      <span class="logo-text">Seal</span>
+      <span class="logo-mark"><img class="logo-img" src="/images/severe-logo.png" alt="" aria-hidden="true"></span>
+      <span class="logo-text">Severe</span>
     </div>
     <div class="header-actions">
       <div id="user-info" class="user-chip hidden">
@@ -243,26 +241,25 @@
   </header>
 
   <!-- ===================== HERO ===================== -->
-  <main class="hero">
-    <div class="hero-bg">
-      <div class="hex-grid"></div>
-    </div>
+  <main class="hero sv-hero">
     <div class="hero-content">
-      <h1 class="hero-title">Games, tools, and a place to hang out.</h1>
-      <p class="hero-sub">Seal is your portal to browser games, handy tools, and a live chat, all in one spot.</p>
+      <h1 class="sv-welcome"><span class="sv-script">Welcome to</span><img class="sv-palm" src="/images/severe-logo.png" alt="" aria-hidden="true"><span class="sv-word">SEVERE</span></h1>
+      <p class="sv-lede">Browser games, a handful of tools and a chat room. Made by hand by a few people, so expect the odd rough edge.</p>
       <a class="t7-spotlight-card hidden" id="t7-spotlight-card" href="1.html"></a>
       <div class="hero-cta">
         <a class="btn-cta" href="1.html"><i data-icon="gamepad-2" data-size="18"></i> Play games</a>
         <a class="btn-cta-secondary" href="tools.html">Browse tools</a>
         <a class="btn-cta-secondary" href="https://discord.gg/EW4xtzz5en" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-3px;"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg> Join our Discord</a>
       </div>
-      <img src="images/seal.png" alt="Seal mascot" class="hero-image">
+      <figure class="sv-sticker">
+        <img src="images/seal.png" alt="The seal mascot">
+        <figcaption>the seal was here first</figcaption>
+      </figure>
     </div>
   </main>
 
   <section class="home-section">
-    <p class="home-eyebrow">// What's here</p>
-    <h2 class="home-heading">Everything in one place.</h2>
+    <h2 class="home-heading">Have a look around.</h2>
     <div class="feature-grid">
       <a class="feature-card" href="1.html">
         <span class="feature-icon"><i data-icon="gamepad-2" data-size="22"></i></span>
@@ -301,7 +298,6 @@
   <section class="home-section community" style="padding-top:0;">
     <div class="community-card">
       <div class="community-copy">
-        <p class="home-eyebrow">// Community</p>
         <h2 class="home-heading">Hang out with us on Discord.</h2>
         <p>See who's online right now, get help with a game, share ideas, and catch updates the moment they ship.</p>
         <ul class="community-points">
@@ -312,7 +308,7 @@
         <a class="btn-cta" href="https://discord.gg/EW4xtzz5en" target="_blank" rel="noopener noreferrer" style="display:inline-flex;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-3px;margin-right:6px;"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg> Join our Discord</a>
       </div>
       <div class="community-widget">
-        <iframe src="https://discord.com/widget?id=1558569954146517012&theme=dark" title="Seal Discord server" width="350" height="500" allowtransparency="true" frameborder="0" loading="lazy" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
+        <iframe src="https://discord.com/widget?id=1558569954146517012&theme=dark" title="Severe Discord server" width="350" height="500" allowtransparency="true" frameborder="0" loading="lazy" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
       </div>
     </div>
   </section>
@@ -320,8 +316,8 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div>
-        <div class="footer-brand"><i data-icon="hexagon" data-size="20"></i> Seal</div>
-        <p class="footer-blurb">Games, tools, and chat in one place.</p>
+        <div class="footer-brand"><img class="logo-img" src="/images/severe-logo.png" alt="" aria-hidden="true"> Severe</div>
+        <p class="footer-blurb">Made by hand. If something is broken, tell us on Discord and we will fix it.</p>
       </div>
       <div class="footer-cols">
         <div class="footer-col">
@@ -338,7 +334,7 @@
         </div>
       </div>
     </div>
-    <p class="footer-copy">&copy; <span id="footer-year"></span> Seal</p>
+    <p class="footer-copy">&copy; <span id="footer-year"></span> Severe</p>
   </footer>
   <script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>
 
