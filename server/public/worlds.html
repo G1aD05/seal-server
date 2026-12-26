@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe — Worlds</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
@@ -163,6 +166,8 @@
     @keyframes wl-toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     .wl-flash { position: absolute; inset: 0; }
   </style>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -390,7 +395,7 @@
         if (edit) edit.addEventListener('click', () => { location.href = 'studio.html?w=' + encodeURIComponent(id); });
         const del = card.querySelector('[data-act="delete"]');
         if (del) del.addEventListener('click', async () => {
-          if (!confirm('Delete the world “' + name + '”? Everyone inside will be removed.')) return;
+          if (!await SealDialog.confirm('Delete the world “' + name + '”? Everyone inside will be removed.')) return;
           try { await API.deleteWorld(id); loadLobby(); } catch (ex) { showLobbyError(ex.message); }
         });
       });

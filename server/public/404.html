@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex">
+  <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+  <title>Page not found — Severe</title>
+  <link rel="stylesheet" href="/severe.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
+  <script src="/js/cmdbar.js" defer></script>
+  <style>
+    /* Absolute paths everywhere: this page is served at whatever URL was missing, at any depth. */
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--bg, #0e0a12); color: var(--text, #fff0cf);
+      font-family: var(--font-display, system-ui, sans-serif);
+      display: grid; place-items: center; min-height: 100vh; padding: 32px 16px; box-sizing: border-box;
+    }
+    :root[data-theme="light"] body { background: var(--bg, #fff0cf); }
+    .nf { width: min(560px, 100%); text-align: center; }
+    .nf-code {
+      font-family: var(--font-serif, Georgia, serif); font-weight: 800; font-size: clamp(88px, 22vw, 150px);
+      line-height: 1; margin: 0; letter-spacing: -.03em;
+      background: linear-gradient(135deg, var(--sv-pink, #f49bc8), var(--sv-lilac, #c58bea));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .nf h1 { font-size: clamp(22px, 5vw, 28px); margin: 8px 0 6px; }
+    .nf p { color: var(--text-2, #d0c0cd); margin: 0 0 18px; line-height: 1.5; }
+    .nf-path {
+      display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px;
+      padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border-2, #4a3860);
+      background: var(--surface, #181120); color: var(--text-2, #d0c0cd); margin-bottom: 22px;
+    }
+    .nf-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 26px; }
+    .nf a, .nf button { font: inherit; cursor: pointer; text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px;
+      border: 2px solid var(--border-2, #4a3860); background: var(--surface, #181120); color: var(--text, #fff0cf); font-weight: 600;
+    }
+    .btn:hover, .btn:focus-visible { border-color: var(--sv-pink, #f49bc8); outline: none; }
+    .btn.primary { background: var(--sv-pink, #f49bc8); border-color: var(--sv-pink, #f49bc8); color: #25102f; }
+    .nf h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3, #a592af); margin: 0 0 10px; }
+    .nf-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 22px; padding: 0; list-style: none; }
+    .nf-list a {
+      display: block; padding: 7px 14px; border-radius: 999px; font-size: 14px;
+      border: 1px solid var(--border-2, #4a3860); color: var(--text, #fff0cf); background: var(--surface, #181120);
+    }
+    .nf-list a:hover, .nf-list a:focus-visible { border-color: var(--sv-lilac, #c58bea); outline: none; }
+    #nf-did { display: none; }
+    #nf-did.show { display: block; }
+    #nf-did .nf-list a { border-color: var(--sv-pink, #f49bc8); }
+    .nf-hint { font-size: 13px; color: var(--text-3, #a592af); }
+    kbd {
+      font-family: var(--font-mono, monospace); font-size: 12px; padding: 2px 7px; border-radius: 6px;
+      border: 1px solid var(--border-2, #4a3860); background: var(--surface, #181120);
+    }
+  </style>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
+  <script src="/seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+</head>
+<body>
+  <main class="nf">
+    <p class="nf-code" aria-hidden="true">404</p>
+    <h1>This page doesn’t exist</h1>
+    <p>The link may be old or mistyped, or the page may have moved.</p>
+    <div class="nf-path" id="nf-path" hidden></div>
+
+    <div class="nf-actions">
+      <a class="btn primary" href="/">Go home</a>
+      <button class="btn" type="button" id="nf-back">Go back</button>
+      <button class="btn" type="button" id="nf-search">Search the site</button>
+    </div>
+
+    <section id="nf-did">
+      <h2>Did you mean</h2>
+      <ul class="nf-list" id="nf-did-list"></ul>
+    </section>
+
+    <section>
+      <h2>Popular pages</h2>
+      <ul class="nf-list" id="nf-pages"></ul>
+    </section>
+
+    <p class="nf-hint">Tip: press <kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to jump to a page.</p>
+  </main>
+
+  <script>
+  (function () {
+    var PAGES = [
+      ['Home', '/', 'index start main'],
+      ['Games', '/1.html', 'games play arcade'],
+      ['Tools', '/tools.html', 'tools utilities'],
+      ['Browser', '/proxy.html', 'browser proxy web'],
+      ['AI', '/ai.html', 'ai assistant chatbot'],
+      ['Chat', '/chat.html', 'chat messages rooms'],
+      ['Shop', '/shop.html', 'shop store rings coins'],
+      ['Market', '/market.html', 'market trade marketplace'],
+      ['Ideas', '/suggestions.html', 'ideas suggestions feedback'],
+      ['Profile', '/profile.html', 'profile account settings']
+    ];
+
+    var path = location.pathname + location.search;
+    var pathEl = document.getElementById('nf-path');
+    if (path && path !== '/') { pathEl.textContent = path; pathEl.title = path; pathEl.hidden = false; }
+
+    // popular pages
+    var ul = document.getElementById('nf-pages');
+    PAGES.forEach(function (p) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      a.href = p[1]; a.textContent = p[0]; li.appendChild(a); ul.appendChild(li);
+    });
+
+    // closest matches for the mistyped URL
+    function lev(a, b) {
+      var m = a.length, n = b.length, d = [], i, j;
+      for (i = 0; i <= m; i++) { d[i] = [i]; }
+      for (j = 1; j <= n; j++) { d[0][j] = j; }
+      for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[m][n];
+    }
+    var slug = location.pathname.split('/').filter(Boolean).pop() || '';
+    slug = slug.replace(/\.(html?|php)$/i, '').toLowerCase();
+    if (slug) {
+      var scored = PAGES.slice(1).map(function (p) {
+        var name = p[0].toLowerCase(), file = p[1].replace(/^\/|\.html$/g, '').toLowerCase(), best = 99;
+        [name, file].concat(p[2].split(' ')).forEach(function (w) {
+          var s = lev(slug, w);
+          if (w.length > 2 && (w.indexOf(slug) === 0 || slug.indexOf(w) === 0)) s = Math.min(s, 1);
+          best = Math.min(best, s);
+        });
+        return { p: p, s: best };
+      }).filter(function (x) { return x.s <= Math.max(2, Math.floor(slug.length / 3)); })
+        .sort(function (a, b) { return a.s - b.s; }).slice(0, 3);
+      if (scored.length) {
+        var dl = document.getElementById('nf-did-list');
+        scored.forEach(function (x) {
+          var li = document.createElement('li'), a = document.createElement('a');
+          a.href = x.p[1]; a.textContent = x.p[0]; li.appendChild(a); dl.appendChild(li);
+        });
+        document.getElementById('nf-did').classList.add('show');
+      }
+    }
+
+    // buttons
+    document.getElementById('nf-back').addEventListener('click', function () {
+      if (history.length > 1) history.back(); else location.href = '/';
+    });
+    document.getElementById('nf-search').addEventListener('click', function () {
+      if (window.SealCmdBar && SealCmdBar.open) SealCmdBar.open();
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -2,19 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe — Suggestions</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
 
   <script src="/js/seal-log.js" data-capture-errors></script>
-  <script src="https://screenlink.hostless.app/socket.io/socket.io.js"></script>
+  <script src="js/socket.io.js"></script>
   <script src="screenlink.js"></script>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -304,7 +309,7 @@
           const updated = await API.voteSuggestion(sg.id);
           Object.assign(sg, updated);
           renderSuggestions();
-        } catch (ex) { alert(ex.message); }
+        } catch (ex) { await SealDialog.alert(ex.message); }
       });
 
       const body = document.createElement('div');
@@ -341,23 +346,23 @@
         });
         sel.addEventListener('change', async () => {
           try { Object.assign(sg, await API.updateSuggestion(sg.id, { status: sel.value })); renderFilters(); renderSuggestions(); }
-          catch (ex) { alert(ex.message); sel.value = sg.status; }
+          catch (ex) { await SealDialog.alert(ex.message); sel.value = sg.status; }
         });
         const noteBtn = document.createElement('button'); noteBtn.className = 'chip-btn'; noteBtn.textContent = sg.adminNote ? 'Edit note' : 'Add note';
         noteBtn.addEventListener('click', async () => {
-          const val = prompt('Short note shown under this suggestion (leave blank to clear):', sg.adminNote || '');
+          const val = await SealDialog.prompt('Short note shown under this suggestion (leave blank to clear):', sg.adminNote || '');
           if (val === null) return;
           try { Object.assign(sg, await API.updateSuggestion(sg.id, { adminNote: val })); renderSuggestions(); }
-          catch (ex) { alert(ex.message); }
+          catch (ex) { await SealDialog.alert(ex.message); }
         });
         actions.append(sel, noteBtn);
       }
       if (sgIsAdmin() || (sg.mine && sg.status === 'open')) {
         const del = document.createElement('button'); del.className = 'chip-btn'; del.textContent = 'Delete';
         del.addEventListener('click', async () => {
-          if (!confirm('Delete this suggestion?')) return;
+          if (!await SealDialog.confirm('Delete this suggestion?')) return;
           try { await API.deleteSuggestion(sg.id); SUGGESTIONS = SUGGESTIONS.filter(x => x.id !== sg.id); renderFilters(); renderSuggestions(); }
-          catch (ex) { alert(ex.message); }
+          catch (ex) { await SealDialog.alert(ex.message); }
         });
         actions.appendChild(del);
       }

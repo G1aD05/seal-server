@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe — Play</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
@@ -15,6 +18,8 @@
   <script src="/js/seal-log.js" data-capture-errors></script>
   <script src="js/socket.io.js"></script>
   <script src="screenlink.js"></script>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -219,9 +224,11 @@
   <script src="js/icons.js"></script>
   <script src="js/main.js"></script>
   <script src="js/tier7.js"></script>
+  <script src="js/play-loading.js"></script>
   <script>
     async function initPlayPage() {
       await initSealPage();
+      if (window.playLoader) playLoader.step(1);
 
       const params = new URLSearchParams(location.search);
       const collection = params.get('c') === 'tools' ? 'tools' : 'games';

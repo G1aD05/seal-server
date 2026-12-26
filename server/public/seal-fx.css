@@ -1,0 +1,173 @@
+/* Severe FX: the heavy motion layer (styles). Loaded after style.css / severe.css / seal-anim.css, so it wins on ties.
+   Companion script: seal-fx.js (glides panels to their new size, FLIPs filtered lists).
+   Everything is switched off under prefers-reduced-motion at the bottom of this file.
+
+   Tuning knobs: --fx-spring (bouncy), --fx-soft (settles gently), --fx-out (plain ease-out), --fx-t (overall duration scale). */
+
+:root {
+  --fx-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fx-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --fx-spring: var(--fx-out);
+  --fx-soft: var(--fx-out);
+  --fx-t: 1;
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --fx-spring: linear(0, 0.032, 0.114, 0.227, 0.355, 0.488, 0.615, 0.731, 0.831, 0.914, 0.98, 1.028, 1.062, 1.083, 1.093, 1.095, 1.09, 1.081, 1.07, 1.058, 1.045, 1.033, 1.023, 1.014, 1.006, 1.001, 0.996, 0.993, 0.992, 0.991, 0.991, 0.992, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.999, 1, 1);
+    --fx-soft: linear(0, 0.018, 0.065, 0.13, 0.208, 0.291, 0.376, 0.458, 0.537, 0.61, 0.676, 0.735, 0.787, 0.832, 0.871, 0.903, 0.93, 0.951, 0.969, 0.983, 0.993, 1.001, 1.007, 1.011, 1.013, 1.015, 1.015, 1.015, 1.014, 1.013, 1.012, 1.011, 1.01, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1.003, 1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+/* ═══════════ page to page ═══════════ */
+::view-transition-old(root) { animation: fx-vt-out .3s var(--fx-in) both; }
+::view-transition-new(root) { animation: fx-vt-in .75s var(--fx-spring) both; }
+@keyframes fx-vt-out { to { opacity: 0; transform: scale(.975) translateY(-10px); filter: blur(6px); } }
+@keyframes fx-vt-in  { from { opacity: 0; transform: translateY(34px) scale(.985); filter: blur(10px); } }
+
+/* ═══════════ scroll reveal (seal-motion.js adds .sm-in) ═══════════ */
+.sm-in { animation: fx-reveal .9s var(--fx-spring) var(--sm-d, 0s) backwards !important; }
+@keyframes fx-reveal { from { opacity: 0; transform: translateY(52px) scale(.93) rotateX(8deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* ═══════════ modals ═══════════
+   Open: the card springs up out of a blur while the backdrop fades in. Close (all modals, not just the auth one): the same in
+   reverse, using display:none transitions (Chrome 117+, Safari 17.4+, Firefox 129+; older browsers just close instantly). */
+/* the open animation is played once from seal-fx.js (Web Animations); these switch off the older CSS ones from style.css */
+html .modal-overlay:not(.hidden), html .mod-modal-overlay:not(.hidden), html .poll-modal-overlay:not(.hidden),
+html .modal-overlay:not(.hidden) > .modal, html .modal-overlay:not(.hidden) > .mod-modal, html .modal-overlay:not(.hidden) > .settings-modal,
+html .mod-modal-overlay:not(.hidden) > *, html .poll-modal-overlay:not(.hidden) > * { animation: none; }
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-pop {
+  0%   { opacity: 0; transform: translateY(56px) scale(.86) rotateX(10deg); filter: blur(10px); }
+  35%  { opacity: 1; filter: none; }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@supports (transition-behavior: allow-discrete) {
+  .modal-overlay, .mod-modal-overlay, .poll-modal-overlay {
+    transition: opacity .42s var(--fx-out), display .42s allow-discrete, overlay .42s allow-discrete;
+  }
+  .modal-overlay > .modal, .modal-overlay > .mod-modal, .modal-overlay > .settings-modal, .mod-modal-overlay > *, .poll-modal-overlay > * {
+    transition: transform .42s var(--fx-out), filter .42s var(--fx-out), opacity .3s var(--fx-out);
+  }
+  .modal-overlay.hidden, .mod-modal-overlay.hidden, .poll-modal-overlay.hidden { opacity: 0; pointer-events: none; }
+  .modal-overlay.hidden > .modal, .modal-overlay.hidden > .mod-modal, .modal-overlay.hidden > .settings-modal,
+  .mod-modal-overlay.hidden > *, .poll-modal-overlay.hidden > * { opacity: 0; transform: translateY(34px) scale(.92); filter: blur(8px); }
+}
+/* the auth modal's own close path (seal-motion.js) uses .sm-closing: make it match */
+.modal-overlay.sm-closing { animation: fx-fade-out .32s var(--fx-in) both !important; }
+.modal-overlay.sm-closing > .modal { animation: fx-pop-out .32s var(--fx-in) both !important; }
+@keyframes fx-fade-out { to { opacity: 0; } }
+@keyframes fx-pop-out { to { opacity: 0; transform: translateY(34px) scale(.92); filter: blur(8px); } }
+
+/* sub-tabs inside modals and pages */
+.tab-content.active { animation: none; }   /* played once from seal-fx.js */
+@keyframes fx-tab { from { opacity: 0; transform: translateX(26px) scale(.985); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+.modal-tabs { position: relative; }
+.modal-tabs button, .modal-tabs .tab-btn, .modal-tabs [data-tab] { transition: background-color .35s var(--fx-out), color .3s var(--fx-out), transform .5s var(--fx-spring), box-shadow .4s var(--fx-out); }
+.modal-tabs button:active, .modal-tabs .tab-btn:active, .modal-tabs [data-tab]:active { transform: scale(.94); }
+
+/* ═══════════ Admin Panel ═══════════ */
+#admin-overlay .modal { transform-origin: 50% 40%; }
+.admin-tab { transition: background-color .35s var(--fx-out), color .3s var(--fx-out), border-color .35s var(--fx-out), transform .5s var(--fx-spring), box-shadow .45s var(--fx-out); }
+.admin-tab:hover { transform: translateY(-2px); }
+.admin-tab:active { transform: scale(.92); }
+.admin-tab.active { transform: scale(1.04); box-shadow: 0 6px 18px color-mix(in srgb, var(--tier-color, var(--text)) 28%, transparent); animation: fx-tab-pop .6s var(--fx-spring) backwards; }
+@keyframes fx-tab-pop { 0% { transform: scale(.9); } 100% { transform: scale(1.04); } }
+.admin-tab-count { transition: color .3s var(--fx-out); }
+.admin-search-clear:not(.hidden) { animation: fx-pop-sm .5s var(--fx-spring) backwards; }
+.admin-search-meta:not(.hidden) { animation: fx-drop .5s var(--fx-spring) backwards; }
+.admin-no-results:not(.hidden) { animation: fx-rise-big .7s var(--fx-spring) backwards; }
+.admin-search input, #admin-search-input { transition: border-color .3s var(--fx-out), box-shadow .45s var(--fx-out), background-color .3s var(--fx-out); }
+#admin-search-input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #ff7ab8) 25%, transparent); }
+.admin-group-dot { transition: transform .5s var(--fx-spring), box-shadow .4s var(--fx-out); }
+.admin-group:hover .admin-group-dot { transform: scale(1.35); }
+.admin-section { transition: border-color .35s var(--fx-out), box-shadow .45s var(--fx-out), background-color .35s var(--fx-out); }
+.admin-section:hover { border-color: var(--border-2); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.admin-group-count { transition: opacity .3s var(--fx-out); }
+.admin-users-table tr { transition: background-color .25s var(--fx-out); }
+.admin-users-table tbody tr:nth-child(-n+14) { animation: fx-row .55s var(--fx-out) calc(var(--fx-i, 0) * 1ms) backwards; }
+.admin-users-table tbody tr:nth-child(1){--fx-i:0}.admin-users-table tbody tr:nth-child(2){--fx-i:30}.admin-users-table tbody tr:nth-child(3){--fx-i:60}
+.admin-users-table tbody tr:nth-child(4){--fx-i:90}.admin-users-table tbody tr:nth-child(5){--fx-i:120}.admin-users-table tbody tr:nth-child(6){--fx-i:150}
+.admin-users-table tbody tr:nth-child(7){--fx-i:180}.admin-users-table tbody tr:nth-child(8){--fx-i:210}.admin-users-table tbody tr:nth-child(9){--fx-i:240}
+.admin-users-table tbody tr:nth-child(10){--fx-i:270}.admin-users-table tbody tr:nth-child(11){--fx-i:300}.admin-users-table tbody tr:nth-child(12){--fx-i:330}
+.admin-users-table tbody tr:nth-child(13){--fx-i:360}.admin-users-table tbody tr:nth-child(14){--fx-i:390}
+@keyframes fx-row { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.admin-users-bulk:not([hidden]):not(.hidden) { animation: fx-drop .55s var(--fx-spring) backwards; }
+.granted-user, .granted-user-list > * { animation: fx-rise-sm .55s var(--fx-spring) backwards; }
+
+@keyframes fx-pop-sm { from { opacity: 0; transform: translateY(-50%) scale(.3) rotate(-90deg); } to { opacity: 1; transform: translateY(-50%) scale(1) rotate(0); } }
+@keyframes fx-drop { from { opacity: 0; transform: translateY(-14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fx-rise-big { from { opacity: 0; transform: translateY(32px) scale(.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fx-rise-sm { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ═══════════ panels and menus that appear/disappear ═══════════ */
+.wl-panel:not(.hidden), .add-panel:not(.hidden), .customize-panel:not(.hidden), .ring-studio-panel:not(.hidden) { animation: fx-rise-big .8s var(--fx-spring) backwards; }
+.dc-menu:not(.hidden), .gmenu.show, .notif-dropdown:not(.hidden), .chat-picker:not(.hidden), .chat-actions:not(.hidden) { animation: fx-menu .55s var(--fx-spring) backwards; transform-origin: top right; }
+@keyframes fx-menu { from { opacity: 0; transform: translateY(-14px) scale(.88); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+.global-banner { animation: fx-banner .8s var(--fx-spring) backwards; }
+@keyframes fx-banner { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+.toast, .snackbar, [role="status"].toast { animation: fx-toast .65s var(--fx-spring) backwards; }
+@keyframes fx-toast { from { opacity: 0; transform: translateY(40px) scale(.9); filter: blur(4px); } }
+details.add-panel > summary { transition: color .3s var(--fx-out), background-color .3s var(--fx-out); }
+details > :not(summary) { animation: fx-details .55s var(--fx-spring) backwards; }
+@keyframes fx-details { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+/* ═══════════ chat: the member list slides in/out instead of snapping ═══════════ */
+@media (min-width: 1101px) {
+  .dc-members { transition: flex-basis .6s var(--fx-soft), width .6s var(--fx-soft), padding .6s var(--fx-soft), opacity .4s var(--fx-out); overflow-x: hidden; }
+  @supports (transition-behavior: allow-discrete) {
+    .dc-members { transition: flex-basis .6s var(--fx-soft), width .6s var(--fx-soft), padding .6s var(--fx-soft), opacity .4s var(--fx-out), display .6s allow-discrete; }
+    .dc-members.collapsed { display: none; flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+    @starting-style { .dc-members { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; opacity: 0; } }
+  }
+}
+.chat-msg { animation: fx-msg .6s var(--fx-spring) backwards; }
+@keyframes fx-msg { from { opacity: 0; transform: translateY(22px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ═══════════ browser page (proxy.html) ═══════════ */
+.tab.sm-enter { animation: fx-tab-in .55s var(--fx-spring) backwards; }
+@keyframes fx-tab-in { from { opacity: 0; transform: translateY(14px) scale(.8); flex-basis: 0; } }
+.tab { transition: background-color .3s var(--fx-out), color .25s var(--fx-out), border-color .3s var(--fx-out), transform .45s var(--fx-spring), flex-basis .5s var(--fx-soft); }
+.tab:active { transform: scale(.97); }
+.pframe.active { animation: fx-frame .6s var(--fx-spring) backwards; }
+@keyframes fx-frame { from { opacity: 0; transform: scale(.985) translateY(10px); filter: blur(4px); } }
+.tb-btn { transition: background-color .25s var(--fx-out), transform .45s var(--fx-spring), color .25s var(--fx-out); }
+.tb-btn:active:not(:disabled) { transform: scale(.86); }
+.tb-btn svg { transition: transform .5s var(--fx-spring); }
+.tab-new:hover svg { transform: rotate(180deg) scale(1.15); }
+#b-reload:hover:not(:disabled) svg { transform: rotate(180deg); }
+
+/* ═══════════ buttons, cards, nav ═══════════ */
+.btn-primary, .btn-ghost, .btn-orange, .cloak-btn, .btn-cta-secondary, .chip-btn, .dock-item {
+  transition: transform .5s var(--fx-spring), filter .3s var(--fx-out), box-shadow .4s var(--fx-out), background .3s var(--fx-out), color .25s var(--fx-out), border-color .3s var(--fx-out);
+}
+.btn-primary:hover, .btn-orange:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 12px 28px color-mix(in srgb, var(--accent, #ff7ab8) 35%, transparent); }
+.btn-ghost:hover, .chip-btn:hover, .cloak-btn:hover, .btn-cta-secondary:hover { transform: translateY(-2px); }
+.btn-primary:active, .btn-ghost:active, .cloak-btn:active, .btn-cta-secondary:active, .btn-orange:active, .chip-btn:active, .dock-item:active { transform: scale(.93); }
+.game-card, .tool-card, .shop-item, .sg-card, .feature-card, .profile-card, .trend-card, .mkt-card, .wl-card {
+  transition: transform .6s var(--fx-spring), box-shadow .5s var(--fx-out), border-color .35s var(--fx-out);
+}
+.game-card:hover, .tool-card:hover, .shop-item:hover, .sg-card:hover, .feature-card:hover, .mkt-card:hover, .wl-card:hover {
+  transform: translateY(-8px) scale(1.025); box-shadow: 0 22px 44px rgba(0,0,0,.28);
+}
+.game-card:active, .tool-card:active, .shop-item:active, .sg-card:active, .feature-card:active, .mkt-card:active, .wl-card:active { transform: translateY(-2px) scale(.985); }
+.dock-item svg, .dock-item i, .dock-item img { transition: transform .55s var(--fx-spring); }
+.dock-item:hover svg, .dock-item:hover i, .dock-item:hover img { transform: translateY(-5px) scale(1.2); }
+input, textarea, select, .search-bar { transition: border-color .3s var(--fx-out), box-shadow .5s var(--fx-out), background-color .3s var(--fx-out), transform .5s var(--fx-spring); }
+.search-bar:focus-within { transform: scale(1.01); }
+:where(a) { transition: color .3s var(--fx-out), opacity .3s var(--fx-out), transform .45s var(--fx-spring); }
+
+/* content that reflows when a list changes (cards re-render) */
+.home-section, .page-section, main > section { animation: fx-section .95s var(--fx-spring) backwards; }
+@keyframes fx-section { from { opacity: 0; transform: translateY(40px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.hero-image { animation: fx-float 7s ease-in-out infinite; }
+@keyframes fx-float { 0%,100% { transform: translateY(0) rotate(-.8deg); } 50% { transform: translateY(-14px) rotate(.8deg); } }
+
+} /* end no-preference */
+
+/* ═══════════ reduced motion: all of the above off ═══════════ */
+@media (prefers-reduced-motion: reduce) {
+  .dc-members { transition: none !important; }
+  .modal-overlay, .mod-modal-overlay, .poll-modal-overlay, .modal-overlay > *, .mod-modal-overlay > *, .poll-modal-overlay > * { transition: none !important; }
+}

@@ -135,7 +135,7 @@ const API = {
           typeof CURRENT_USER !== 'undefined' && CURRENT_USER &&
           /banned|suspended|signed out remotely/i.test(data.error || '')) {
         CURRENT_USER = null;
-        alert(data.error);
+        await SealDialog.alert(data.error);
         window.location.reload();
       }
       throw new Error(data.error || 'Something went wrong.');
@@ -201,6 +201,29 @@ const API = {
   declineFriend(username) { return this._req('/api/friends/decline', { method: 'POST', body: JSON.stringify({ username }) }); },
   removeFriend(username) { return this._req(`/api/friends/${encodeURIComponent(username)}`, { method: 'DELETE' }); },
 
+  // ── Servers (user-made communities with channels, invite links and direct invites) ──
+  getServers() { return this._req('/api/servers'); },
+  getServer(id) { return this._req(`/api/servers/${encodeURIComponent(id)}`); },
+  createServer(name) { return this._req('/api/servers', { method: 'POST', body: JSON.stringify({ name }) }); },
+  renameServer(id, name) { return this._req(`/api/servers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) }); },
+  deleteServer(id) { return this._req(`/api/servers/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  leaveServer(id) { return this._req(`/api/servers/${encodeURIComponent(id)}/leave`, { method: 'POST', body: '{}' }); },
+  transferServer(id, username) { return this._req(`/api/servers/${encodeURIComponent(id)}/transfer`, { method: 'POST', body: JSON.stringify({ username }) }); },
+  createChannel(id, name) { return this._req(`/api/servers/${encodeURIComponent(id)}/channels`, { method: 'POST', body: JSON.stringify({ name }) }); },
+  renameChannel(id, cid, name) { return this._req(`/api/servers/${encodeURIComponent(id)}/channels/${encodeURIComponent(cid)}`, { method: 'PATCH', body: JSON.stringify({ name }) }); },
+  deleteChannel(id, cid) { return this._req(`/api/servers/${encodeURIComponent(id)}/channels/${encodeURIComponent(cid)}`, { method: 'DELETE' }); },
+  kickMember(id, username, ban) { return this._req(`/api/servers/${encodeURIComponent(id)}/members/${encodeURIComponent(username)}${ban ? '?ban=1' : ''}`, { method: 'DELETE' }); },
+  getServerBans(id) { return this._req(`/api/servers/${encodeURIComponent(id)}/bans`); },
+  unbanMember(id, username) { return this._req(`/api/servers/${encodeURIComponent(id)}/bans/${encodeURIComponent(username)}`, { method: 'DELETE' }); },
+  getServerInvites(id) { return this._req(`/api/servers/${encodeURIComponent(id)}/invites`); },
+  createServerInvite(id, opts) { return this._req(`/api/servers/${encodeURIComponent(id)}/invites`, { method: 'POST', body: JSON.stringify(opts || {}) }); },
+  deleteServerInvite(id, code) { return this._req(`/api/servers/${encodeURIComponent(id)}/invites/${encodeURIComponent(code)}`, { method: 'DELETE' }); },
+  inviteUserToServer(id, username) { return this._req(`/api/servers/${encodeURIComponent(id)}/invite-user`, { method: 'POST', body: JSON.stringify({ username }) }); },
+  previewInvite(code) { return this._req(`/api/invites/${encodeURIComponent(code)}`); },
+  acceptInvite(code) { return this._req(`/api/invites/${encodeURIComponent(code)}/accept`, { method: 'POST', body: '{}' }); },
+  getDirectInvites() { return this._req('/api/server-invites'); },
+  answerDirectInvite(id, accept) { return this._req(`/api/server-invites/${encodeURIComponent(id)}/${accept ? 'accept' : 'decline'}`, { method: 'POST', body: '{}' }); },
+
   listFiles() { return this._req('/api/files'); },
   async uploadFile(file) {
     const fd = new FormData();
@@ -233,6 +256,8 @@ const API = {
   addFavorite(id) { return this._req('/api/favorites/' + encodeURIComponent(id), { method: 'POST' }); },
   removeFavorite(id) { return this._req('/api/favorites/' + encodeURIComponent(id), { method: 'DELETE' }); },
   getTrending(limit) { return this._req('/api/trending' + (limit ? '?limit=' + limit : '')); },
+  getRatings() { return this._req('/api/ratings'); },
+  rateGame(id, vote) { return this._req('/api/ratings/' + encodeURIComponent(id), { method: 'POST', body: JSON.stringify({ vote }) }); },
   stopPlaying() { return this._req('/api/now-playing/stop', { method: 'POST' }); },
   grantGameReward(gameId, key, amount, label) {
     return this._req('/api/rewards/grant', { method: 'POST', body: JSON.stringify({ gameId, key, amount, label }) });

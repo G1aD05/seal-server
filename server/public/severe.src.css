@@ -85,8 +85,22 @@ body::before {
 :focus-visible { outline: 2px dashed var(--sv-pink); outline-offset: 3px; }
 :root[data-theme="light"] :focus-visible { outline-color: #8a2fbf; }
 a { text-underline-offset: 3px; }
-body { scrollbar-color: var(--border-2) transparent; }
-body::-webkit-scrollbar-thumb { background: var(--border-2); }
+/* scrollbars: a lilac pill that warms to pink on hover/drag, site-wide (chat.css overrides these inside .dc-app) */
+/* Chrome/Safari: style with ::-webkit-scrollbar, and keep the standard properties unset (style.css sets them on body) or the pill is ignored */
+@supports selector(::-webkit-scrollbar) {
+  :root, * { scrollbar-width: auto; scrollbar-color: auto; }
+}
+/* Firefox has no ::-webkit-scrollbar, so it gets the standard properties instead */
+@supports not selector(::-webkit-scrollbar) {
+  :root, * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--sv-lilac) 60%, transparent) transparent; }
+}
+:root::-webkit-scrollbar, *::-webkit-scrollbar { width: 12px; height: 12px; }
+:root::-webkit-scrollbar-track, *::-webkit-scrollbar-track { background: transparent; }
+:root::-webkit-scrollbar-corner, *::-webkit-scrollbar-corner { background: transparent; }
+:root::-webkit-scrollbar-button, *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:root::-webkit-scrollbar-thumb, *::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--sv-lilac) 60%, transparent); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 36px; min-width: 36px; }
+:root::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:hover { background: var(--sv-lilac); background-clip: padding-box; }
+:root::-webkit-scrollbar-thumb:active, *::-webkit-scrollbar-thumb:active { background: var(--sv-pink); background-clip: padding-box; }
 h1, h2, h3 { font-weight: 600; }
 
 /* serif headings: the "Welcome to" voice */
@@ -107,6 +121,11 @@ h1, h2, h3 { font-weight: 600; }
 /* ── header: a plain bar with a hand-drawn wavy underline ── */
 .site-header, :root:not([data-theme="light"]) .site-header, :root[data-theme="light"] .site-header {
   background: var(--bg); box-shadow: none; border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0 22px;
+}
+/* fill above the wave with the header colour, so the page can't show through it */
+.site-header::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px; pointer-events: none;
+  background: var(--bg); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4 T36 4 T48 4 V0 H0 Z'/%3E%3C/svg%3E") repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4 T36 4 T48 4 V0 H0 Z'/%3E%3C/svg%3E") repeat-x;
 }
 .site-header::after, :root:not([data-theme="light"]) .site-header::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px; pointer-events: none; opacity: .9;
@@ -168,6 +187,10 @@ h1, h2, h3 { font-weight: 600; }
 .btn-primary:hover:not(:disabled), .btn-cta:hover, .btn-orange:hover { background: #f8b6d7; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--sv-lilac); filter: none; }
 .btn-primary:active:not(:disabled), .btn-cta:active, .btn-orange:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--sv-lilac); background: var(--sv-pink); filter: none; }
 .btn-primary:disabled { background: var(--sv-pink); opacity: .45; box-shadow: none; }
+/* sticker buttons: shift and shadow must tween together on the same clock, or the shadow seems to travel with the button */
+.btn-primary, .btn-cta, .btn-orange {
+  transition: transform .14s var(--ease, cubic-bezier(.22,1,.36,1)), box-shadow .14s var(--ease, cubic-bezier(.22,1,.36,1)), background-color .15s ease, border-color .15s ease, opacity .18s ease;
+}
 :root[data-theme="light"] .btn-primary, :root[data-theme="light"] .btn-cta { box-shadow: 3px 3px 0 #2a1233; }
 :root[data-theme="light"] .btn-primary:hover:not(:disabled), :root[data-theme="light"] .btn-cta:hover { box-shadow: 4px 4px 0 #2a1233; }
 .btn-ghost, .cloak-btn, .btn-cta-secondary,
@@ -330,3 +353,10 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .t7-chip, .t7-spotlight-card, .toast { border-radius: var(--wob-sm); }
 
 @media (prefers-reduced-motion: reduce) { .sv-welcome .sv-palm { animation: none; } .game-card, .feature-card, .btn-primary { transition: none; } }
+
+/* header logo: nudge the palm up so it sits level with the SEVERE wordmark */
+.header-logo .logo-mark { align-self: center; }
+.header-logo .logo-mark img, .header-logo .logo-img { transform: translateY(-3px); }
+
+/* welcome heading: lift the palm so it sits level with the wordmark (top, not transform: the sway animation owns transform) */
+.sv-welcome .sv-palm { position: relative; top: -.1em; }

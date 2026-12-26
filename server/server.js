@@ -9,6 +9,8 @@
 if (process.env.PROXY_TO) { require('./proxy'); return; }
 
 const express = require('express');
+const ratings = require('./ratings');
+const analytics = require('./analytics');
 const session = require('express-session');
 const FileStore = require('session-file-store')(session);
 const bcrypt = require('bcryptjs');
@@ -25,6 +27,7 @@ const os = require('os');
 const market = require('./market');
 const adminAbuse = require('./admin-abuse');
 const tier7 = require('./tier7');
+const unread = require('./unread');
 const goatPowers = require('./goat-powers');
 const schoolSafe = require('./school-safe');
 let tier7Hub = null; // set when the Severity routes are mounted (see below)
@@ -1541,6 +1544,7 @@ app.use((req, res, next) => {
 // Unpaid tax blocks the games (/1/*, playtime pings); unpaid tax or a chat revoke blocks every chat write.
 // Runs before the routes, like the jail check above. Paying the tax and reading chat stay open.
 app.use(goatPowers.enforcement(readDB));
+app.use(analytics.seen);
 
 // ── live banner updates (Server-Sent Events) ──────────────────
 // Every connected tab keeps one open GET request; when an admin
@@ -2544,14 +2548,18 @@ app.delete('/api/chat/messages/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Built-in AI (Groq) ──────────────────────────────────────────────────
-// Signed-in users chat with a model served by Groq (default openai/gpt-oss-120b). Set GROQ_API_KEY (required),
-// GROQ_MODEL, AI_THINK (low|medium|high), GROQ_API_BASE (only for a proxy), and AI_DISABLED=1 to switch it
-// off. The scripting docs are no longer sent to the model. The key never reaches browsers, the conversation
-// isn't stored, and the model has no access to site data (only the sandbox tools in ai-tools.js).
+// ── Built-in AI (Groq or NVIDIA NIM) ──────────────────────────────────────────────────
+// Signed-in users chat with a model on Groq or NVIDIA NIM. AI_PROVIDER = groq | nvidia; if unset, Groq is used
+// when it has a key, otherwise NVIDIA when that has one.
+//   Groq:   GROQ_API_KEY,   optional GROQ_MODEL (default openai/gpt-oss-120b), GROQ_API_BASE, AI_THINK (low|medium|high)
+//   NVIDIA: NVIDIA_API_KEY, optional NVIDIA_MODEL (default z-ai/glm-5.3-flash), NVIDIA_API_BASE
+// AI_DISABLED=1 switches it off. The scripting docs are no longer sent to the model. The key never reaches
+// browsers, the conversation isn't stored, and the model has no access to site data (only the sandbox tools in ai-tools.js).
 const { createAiService, sanitizeMessages } = require('./groq-ai');
 const AI_DISABLED = /^(1|true|yes)$/i.test(process.env.AI_DISABLED || '');
-const ai = createAiService({ host: process.env.GROQ_API_BASE, apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b', think: process.env.AI_THINK });
+const AI_PROVIDER = String(process.env.AI_PROVIDER || (!process.env.GROQ_API_KEY && process.env.NVIDIA_API_KEY ? 'nvidia' : 'groq')).trim().toLowerCase();
+const aiEnv = AI_PROVIDER === 'nvidia' ? 'NVIDIA' : 'GROQ';
+const ai = createAiService({ provider: AI_PROVIDER, host: process.env[aiEnv + '_API_BASE'], apiKey: process.env[aiEnv + '_API_KEY'], model: process.env[aiEnv + '_MODEL'], think: process.env.AI_THINK });
 const AI_PER_MINUTE = 10, AI_MAX_CONCURRENT = 3, AI_TIMEOUT_MS = 180000;
 const aiHits = new Map(), aiBusyUsers = new Set();
 app.get('/api/ai/status', requireLogin, async (req, res) => {
@@ -2674,6 +2682,8 @@ app.post('/api/admin/reports/:id/resolve', requireTier3, (req, res) => {
   notifyOnlineTier3('admin-notify', { kind: 'reports-changed' });
   res.json(r);
 });
+
+unread.mount(app, { readDB, writeDB, requireLogin, canSee: tier7.canSeeMessage });
 
 app.get('/api/chat/stream', (req, res) => {
   const roomId = req.query.room || 'general';
@@ -3558,6 +3568,8 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
 
   const burned = Math.max(0, Number(record.seals) || 0);
   ledger(db, 'burned', 'admin', burned);
+  ratings.forgetUser(db, lower);
+  analytics.forgetUser(db, lower);
   delete db.users[lower];
   audit(db, req.session.user, 'delete-account', name, `Account deleted by Frontman${burned ? ` (${burned} Seals burned)` : ''}`);
   writeDB(db);
@@ -4799,6 +4811,7 @@ app.post('/api/seals/playtime-ping', requireLogin, (req, res) => {
     record.nowPlaying = { gameId: String(gameId).slice(0, 100), gameName: String(gameName).slice(0, 100), lastPing: now };
   }
   if (gameId) recordGamePlay(db, String(gameId).slice(0, 100), req.session.user, elapsed, now);
+  if (gameId) analytics.recordPlay(db, String(gameId).slice(0, 100), req.session.user, elapsed, now);
 
   let awarded = 0;
   while (record.playtime.accumSeconds >= PLAY_SEAL_INTERVAL_S && record.playtime.sealsToday < PLAY_DAILY_CAP) {
@@ -5467,6 +5480,8 @@ function collectionRoutes(name) {
 }
 collectionRoutes('games');
 collectionRoutes('tools');
+ratings.mountRatings(app, { readDB, writeDB, requireLogin });
+analytics.mountAnalytics(app, { readDB, writeDB, requireTier3, isTier9, live: () => notifyClients.keys() });
 
 // ── backup (so you can get at db.json without needing Render's
 // paid-only Shell tab, or any shell at all) ──────────────────────

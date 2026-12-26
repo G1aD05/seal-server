@@ -5,39 +5,18 @@
   var $ = function (id) { return document.getElementById(id); };
   var history = [], busy = false, controller = null;
 
-  /* A small, safe renderer: fenced code, `inline code` and **bold**. Everything is inserted as text nodes. */
-  function renderInline(parent, text) {
-    text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).forEach(function (part) {
-      if (!part) return;
-      var el;
-      if (part.length > 2 && part[0] === '`' && part[part.length - 1] === '`') { el = document.createElement('code'); el.textContent = part.slice(1, -1); }
-      else if (part.length > 4 && part.slice(0, 2) === '**' && part.slice(-2) === '**') { el = document.createElement('strong'); el.textContent = part.slice(2, -2); }
-      else el = document.createTextNode(part);
-      parent.appendChild(el);
-    });
-  }
-  function render(target, text) {
-    target.textContent = '';
-    var parts = text.split(/```/);
-    parts.forEach(function (part, i) {
-      if (i % 2 === 1) {                                   // inside a fence (an unfinished one counts too, while streaming)
-        var nl = part.indexOf('\n'), body = nl >= 0 && /^[\w+#.-]*$/.test(part.slice(0, nl).trim()) ? part.slice(nl + 1) : part;
-        var lang = nl >= 0 ? part.slice(0, nl).trim().toLowerCase() : '';
+  /* Markdown and LaTeX come from js/seal-md.js; code blocks keep their Copy / Download bar. */
+  function codeBlock(lang, body) {
         var wrap = document.createElement('div'); wrap.className = 'ai-code';
         var pre = document.createElement('pre'), code = document.createElement('code');
-        code.textContent = body.replace(/\n$/, ''); pre.appendChild(code);
+        code.textContent = body; pre.appendChild(code);
         var bar = document.createElement('div'); bar.className = 'ai-code-bar';
         var label = document.createElement('span'); label.textContent = lang || 'code';
         var copy = document.createElement('button'); copy.type = 'button'; copy.className = 'ai-code-btn'; copy.textContent = 'Copy'; copy.setAttribute('data-act', 'copy');
         var dl = document.createElement('button'); dl.type = 'button'; dl.className = 'ai-code-btn'; dl.textContent = 'Download'; dl.setAttribute('data-act', 'download'); dl.setAttribute('data-lang', lang);
-        bar.append(label, copy, dl); wrap.append(bar, pre); target.appendChild(wrap);
-      } else if (part) {
-        var block = document.createElement('div'); block.className = 'ai-text';
-        part.replace(/^\n+|\n+$/g, '').split('\n').forEach(function (line, n, arr) { renderInline(block, line); if (n < arr.length - 1) block.appendChild(document.createElement('br')); });
-        target.appendChild(block);
-      }
-    });
+        bar.append(label, copy, dl); wrap.append(bar, pre); return wrap;
   }
+  function render(target, text) { window.SealMD.render(target, text, codeBlock); }
 
   function addMessage(role) {
     var row = document.createElement('div'); row.className = 'ai-msg ai-' + role;
@@ -128,10 +107,26 @@
     t.value = ''; autosize(); ask(text);
   }
 
+  /* A conversation started in the command bar (js/cmdbar.js) is handed over through sessionStorage. */
+  function restoreHandoff() {
+    try {
+      var raw = sessionStorage.getItem('seal.cmdbar.ai'); if (!raw) return;
+      sessionStorage.removeItem('seal.cmdbar.ai');
+      var h = JSON.parse(raw); if (!Array.isArray(h)) return;
+      h.forEach(function (m) {
+        if (!m || typeof m.content !== 'string' || !m.content) return;
+        var role = m.role === 'user' ? 'user' : 'assistant';
+        history.push({ role: role, content: m.content });
+        render(addMessage(role), m.content);
+      });
+    } catch (e) { /* ignore a bad handoff */ }
+  }
+
   async function init() {
     var signedIn = typeof CURRENT_USER !== 'undefined' && !!(CURRENT_USER && CURRENT_USER.username);
     $('ai-signed-out').classList.toggle('hidden', signedIn); $('ai-app').classList.toggle('hidden', !signedIn);
     if (!signedIn) return;
+    restoreHandoff();
     try {
       var st = await (await fetch('/api/ai/status', { credentials: 'same-origin' })).json();
       $('ai-model').textContent = st.model ? 'Model: ' + st.model : '';

@@ -1,5 +1,5 @@
 'use strict';
-// Talks to Groq (https://groq.com, an OpenAI-compatible API) for the built-in Seal AI page.
+// Talks to Groq or NVIDIA NIM (both OpenAI-compatible APIs) for the built-in Severe AI page.
 // The browser never sees the key: it only talks to this site's /api/ai/* routes.
 // Drop-in replacement for ollama-ai.js: same exports, same createAiService() interface.
 
@@ -37,33 +37,41 @@ function sleep(ms, signal) {
   });
 }
 
+const PROVIDERS = {
+  groq: { name: 'Groq', keyName: 'GROQ_API_KEY', host: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b' },
+  // NVIDIA retires hosted models often: if answers start failing with 410, set NVIDIA_MODEL to a current one.
+  nvidia: { name: 'NVIDIA', keyName: 'NVIDIA_API_KEY', host: 'https://integrate.api.nvidia.com/v1', model: 'z-ai/glm-5.3-flash' }
+};
+
 function createAiService(opts) {
   opts = opts || {};
-  const host = String(opts.host || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
-  const model = opts.model || 'openai/gpt-oss-120b';
+  const id = PROVIDERS[opts.provider] ? opts.provider : 'groq';
+  const { name: provider, keyName, host: defaultHost, model: defaultModel } = PROVIDERS[id];
+  const host = String(opts.host || defaultHost).replace(/\/+$/, '');
+  const model = opts.model || defaultModel;
   const apiKey = opts.apiKey || '';
   // gpt-oss takes low | medium | high; anything else leaves it to the server's default.
   const think = opts.think === undefined ? 'low' : opts.think;
-  const effort = ['low', 'medium', 'high'].includes(think) ? think : '';
+  const effort = id === 'groq' && ['low', 'medium', 'high'].includes(think) ? think : '';
   const doFetch = opts.fetch || fetch;
   const headers = { 'content-type': 'application/json' };
   if (apiKey) headers.authorization = 'Bearer ' + apiKey;
   let cached = null, cachedAt = 0;
 
-  // Is Groq reachable with this key, and does it list the model? Cached for 20 seconds.
+  // Is the provider reachable with this key, and does it list the model? Cached for 20 seconds.
   async function status() {
-    if (!apiKey) return { reachable: false, model, error: 'GROQ_API_KEY isn’t set on the server.' };
+    if (!apiKey) return { reachable: false, model, error: `${keyName} isn’t set on the server.` };
     if (cached && Date.now() - cachedAt < 20000) return cached;
     let result;
     try {
       const r = await doFetch(host + '/models', { headers, signal: AbortSignal.timeout(6000) });
-      if (!r.ok) result = { reachable: false, model, error: r.status === 401 || r.status === 403 ? 'The Groq API key was rejected.' : `Groq answered ${r.status}.` };
+      if (!r.ok) result = { reachable: false, model, error: r.status === 401 || r.status === 403 ? `The ${provider} API key was rejected.` : `${provider} answered ${r.status}.` };
       else {
         const j = await r.json().catch(() => ({}));
         const ids = (j.data || []).map(x => x.id);
         result = { reachable: true, model, modelListed: ids.includes(model) };
       }
-    } catch { result = { reachable: false, model, error: 'Can’t reach Groq.' }; }
+    } catch { result = { reachable: false, model, error: `Can’t reach ${provider}.` }; }
     cached = result; cachedAt = Date.now();
     return result;
   }
@@ -72,8 +80,9 @@ function createAiService(opts) {
     let detail = '';
     try { const j = await r.json(); detail = (j.error && j.error.message) || j.error || ''; } catch { /* no body */ }
     let msg;
-    if (r.status === 401 || r.status === 403) msg = 'The Groq API key was rejected.';
-    else if (r.status === 404) msg = `The model ${model} isn’t available on Groq.`;
+    if (r.status === 401 || r.status === 403) msg = `The ${provider} API key was rejected.`;
+    else if (r.status === 404) msg = `The model ${model} isn’t available on ${provider}.`;
+    else if (r.status === 410) msg = `${provider} has retired the model ${model}. An admin needs to pick another one.`;
     else if (r.status === 413) msg = 'That conversation is too big for the AI’s current limits. Clear it and ask a shorter question.';
     else if (r.status === 429) msg = 'The AI is busy right now (rate limit reached). Try again in a moment.';
     else msg = `The AI server returned an error (${r.status}).`;
@@ -103,14 +112,15 @@ function createAiService(opts) {
   // Tool calls are run through o.runTool(name, argsObject) exactly as in the Ollama version.
   async function stream(messages, o) {
     o = o || {};
-    if (!apiKey) { const e = new Error('The AI isn’t set up yet: GROQ_API_KEY is missing.'); e.detail = ''; throw e; }
+    if (!apiKey) { const e = new Error(`The AI isn’t set up yet: ${keyName} is missing.`); e.detail = ''; throw e; }
     const convo = [{ role: 'system', content: SYSTEM_PROMPT }].concat(messages);
     const withTools = !!(o.tools && o.runTool);
     const maxRounds = withTools ? (o.maxRounds || 5) : 1;
     let toolRuns = 0;
     for (let round = 0; round < maxRounds; round++) {
       const last = round === maxRounds - 1;
-      const body = { model, stream: true, messages: convo, max_completion_tokens: opts.maxTokens || 3000 };
+      const body = { model, stream: true, messages: convo };
+      body[id === 'nvidia' ? 'max_tokens' : 'max_completion_tokens'] = opts.maxTokens || 3000;
       if (effort) body.reasoning_effort = effort;
       if (withTools) { body.tools = o.tools; if (last) body.tool_choice = 'none'; } // no tools on the final round, so it has to answer
       const r = await request(body, o.signal);
@@ -174,7 +184,7 @@ function createAiService(opts) {
     }
   }
 
-  return { model, host, status, stream };
+  return { provider, model, host, status, stream };
 }
 
 module.exports = { createAiService, sanitizeMessages, SYSTEM_PROMPT, MAX_HISTORY, MAX_MESSAGE_CHARS };

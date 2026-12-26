@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+  <title>Severe — Backup</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="severe.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32x32.png">
+  <style>
+    main.bk { max-width: 560px; margin: 0 auto; padding: 48px 20px; line-height: 1.6; }
+    .bk p { color: var(--text-2); margin: 10px 0; }
+    .bk-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0; }
+    .bk-actions > * { cursor: pointer; width: auto; }
+    .bk input[type="file"] { display: none; }
+    .bk-actions > * { display: inline-flex; align-items: center; margin: 0; }
+    .bk #status { color: var(--text); min-height: 1.6em; }
+  </style>
+  <link rel="stylesheet" href="/seal-fx.css">
+  <script src="/seal-fx.js" defer></script>
+</head>
+<body>
+  <main class="bk">
+    <p><a href="index.html">← Home</a></p>
+    <h1>Back up your stuff.</h1>
+    <p>Saves your favorites, settings and game saves to one file, which you can restore here or on another computer.</p>
+    <div class="bk-actions">
+      <button type="button" class="btn-primary" id="download">Download backup</button>
+      <label class="btn-ghost">Restore from file… <input type="file" id="file" accept=".json,application/json" hidden></label>
+    </div>
+    <p id="status" role="status"></p>
+    <p>Close any open games first. Games hosted on other websites keep their saves there, so they aren’t included, and neither is anything from sites visited through the proxy.</p>
+    <p>Keep the file private: game saves can contain account details.</p>
+  </main>
+  <script src="js/api.js"></script>
+  <script src="js/cookieSync.js"></script>
+  <script src="js/idbSync.js"></script>
+  <script src="js/backup.js"></script>
+  <script src="js/cmdbar.js" defer></script>
+</body>
+</html>

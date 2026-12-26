@@ -1,9 +1,9 @@
-/* Severity (Tier 7): the admin-panel tools and everyone's live view of the events.
+/* Severity (Tier 9), Goat (Tier 8) and Administrator+ (Tier 7): the admin-panel tools and everyone's live view of the events.
  *
  * Loaded after main.js / api.js on every page. Two halves:
  *   Tier7Live  - runs for every visitor: theme takeover, crown, chest, trivia, bounties, sale and
  *                spotlight chips, toasts. Fed by one SSE event ("tier7") plus GET /api/site-effects.
- *   Tier7Admin - the "Severity" group in the Admin Panel (main.js calls Tier7Admin.setup()).
+ *   Tier7Admin - the "Administrator+", "Goat" and "Severity" groups in the Admin Panel (main.js calls Tier7Admin.setup()).
  * Server side: server/tier7.js.
  */
 (function () {
@@ -13,6 +13,14 @@
   var req = function (path, method, body) {
     return API._req(path, { method: method || 'GET', body: body === undefined ? undefined : JSON.stringify(body) });
   };
+  // main.js declares CURRENT_USER with `let`, which is NOT a property of window, so
+  // window.CURRENT_USER is always undefined. Read the shared global binding instead.
+  function me() {
+    try {
+      var u = (typeof CURRENT_USER !== 'undefined') ? CURRENT_USER : null;
+      return (u && u.username) ? u : null;
+    } catch (e) { return null; }
+  }
   function fmtMs(ms) {
     var s = Math.max(0, Math.round(ms / 1000));
     if (s < 90) return s + 's';
@@ -45,9 +53,25 @@
     }
 
     /* ---- theme takeover ---- */
+    /* ---- christmas: dot snow you can roll into snowballs (js/snow.js, loaded on first use) ---- */
+    var wantSnow = false, snowLoading = false;
+    function setSnow(on) {
+      wantSnow = on;
+      if (window.SealSnow) { if (on) window.SealSnow.start(); else window.SealSnow.stop(); return; }
+      if (!on || snowLoading) return;
+      snowLoading = true;
+      var sc = document.createElement('script');
+      sc.src = '/js/snow.js';
+      sc.onload = function () { if (wantSnow) window.SealSnow.start(); };
+      sc.onerror = function () { snowLoading = false; sc.remove(); };
+      document.head.appendChild(sc);
+    }
+
     function applyTheme(t) {
       var root = document.documentElement;
       if (t) root.setAttribute('data-site-theme', t.id); else root.removeAttribute('data-site-theme');
+      var snowy = !!t && t.id === 'christmas';
+      setSnow(snowy);
       if (!particles) {
         particles = document.createElement('div');
         particles.id = 't7-particles';
@@ -55,7 +79,7 @@
         document.body.appendChild(particles);
       }
       particles.textContent = '';
-      if (!t || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      if (!t || snowy || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
       for (var i = 0; i < 18; i++) {
         var p = document.createElement('span');
         p.textContent = t.particles[i % t.particles.length];
@@ -104,11 +128,11 @@
       if (e.sale) strip.appendChild(chip('t7-sale', '🏷️ ' + e.sale.percent + '% off the shop <small>' + fmtMs(e.sale.endsAt - now) + '</small>', 'shop.html'));
       if (e.spotlight) strip.appendChild(chip('t7-spot', '🎮 Spotlight: <b>' + esc(e.spotlight.gameName) + '</b> +' + e.spotlight.bonusPerMinute + '/min <small>' + fmtMs(e.spotlight.endsAt - now) + '</small>', 'play.html?c=games&g=' + encodeURIComponent(e.spotlight.gameId)));
       if (e.market) strip.appendChild(chip(e.market.kind === 'crash' ? 't7-crash' : 't7-boom', (e.market.kind === 'crash' ? '📉 Market Crash' : '📈 Market Boom') + ' ' + e.market.percent + '% <small>' + fmtMs(e.market.endsAt - now) + '</small>', 'market.html'));
-      var me = (window.CURRENT_USER && CURRENT_USER.username || '').toLowerCase();
+      var myName = (me() ? me().username : '').toLowerCase();
       (e.bounties || []).forEach(function (b) {
-        var mine = b.target.toLowerCase() === me;
+        var mine = b.target.toLowerCase() === myName;
         var c = chip('t7-bounty', '🎯 <b>' + esc(b.target) + '</b> ' + b.amount + ' Seals' + (b.targetOnline ? '' : ' <small>(hiding)</small>') + (mine ? ' <small>(you!)</small>' : ''));
-        if (!mine && window.CURRENT_USER) {
+        if (!mine && me()) {
           c.style.cursor = 'pointer';
           c.title = 'Click to try to catch them';
           c.addEventListener('click', function () {
@@ -142,7 +166,7 @@
       b.style.left = (8 + Math.random() * 78) + '%';
       b.style.top = (18 + Math.random() * 60) + '%';
       b.addEventListener('click', function () {
-        if (!window.CURRENT_USER) { toast('Treasure Chest', 'Sign in to open chests.'); return; }
+        if (!me()) { toast('Treasure Chest', 'Sign in to open chests.'); return; }
         b.disabled = true;
         req('/api/tier7/chest/' + encodeURIComponent(d.id) + '/claim', 'POST', {}).then(function (r) {
           toast('Treasure Chest', 'You got there first! +' + r.amount + ' Seals');
@@ -202,8 +226,10 @@
     var STATE = null;
     var T = 'Severity — ';
 
-    function sec(title, desc, inner) {
-      return '<div class="admin-divider"></div><label class="field-label">' + T + title + '</label>' +
+    var isFull = function () { var u = me(); return !!(u && u.isTier9); }; // Severity (tier 9): every tool
+    var isGoat = function () { var u = me(); return !!(u && u.isTier8); }; // Goat (tier 8) and up: the stock-market tools. Administrator+ gets only Frontman access
+    function sec(title, desc, inner, prefix) {
+      return '<div class="admin-divider"></div><label class="field-label">' + (prefix || T) + title + '</label>' +
         (desc ? '<p class="modal-subtitle" style="margin-bottom:12px;">' + desc + '</p>' : '') +
         '<div class="overseer-box">' + inner + '<p class="form-error hidden" data-err></p><p class="form-success hidden" data-ok></p></div>';
     }
@@ -240,13 +266,30 @@
 
     function setup() {
       var panel = $('tier3-panel');
-      if (!panel || $('t7-chest-amount')) return;
+      if (!panel || $('t7-fm-user')) return;
       var wrap = document.createElement('div');
       wrap.innerHTML =
         sec('Frontman access', 'Grant or revoke Frontman, or give it for a set number of hours — it ends by itself. Accounts marked “owner” come from TIER6_USERNAMES / tier6.json and can only be removed there.',
           row(inp('fm-user', 'Username'), num('fm-hours', 'Hours (temporary)', 24)) +
           row(btn('fm-grant', 'Grant Frontman'), btn('fm-temp', 'Grant for hours', true)) +
-          '<div id="t7-fm-list" class="granted-user-list"></div>') +
+          '<div id="t7-fm-list" class="granted-user-list"></div>', 'Administrator+ — ') +
+        sec('School-safe', 'Locks the site down for school use. While it is on, chat messages (and edits) with a blocked word are refused and new accounts can’t be made with a blocked word in the username. A built-in word list is always used; add your own words below.',
+          '<label class="overseer-check"><input type="checkbox" id="t7-ss-on"> School-safe mode is on</label>' +
+          '<div id="t7-ss-status" class="modal-subtitle"></div>' +
+          row(inp('ss-word', 'Add a blocked word or phrase'), btn('ss-add', 'Add word')) +
+          '<div id="t7-ss-list" class="granted-user-list"></div>' +
+          '<label class="field-label" style="margin-top:10px;">Existing usernames with a blocked word</label>' +
+          '<div id="t7-ss-flagged" class="granted-user-list"></div>', 'Administrator+ — ') +
+        (!isGoat() ? '' :
+        sec('Market Crash / Boom', 'Scales every stock price for a while. It is applied to what players see and trade at; the underlying prices keep moving as usual.',
+          row(sel('mk-kind', [['crash', 'Market Crash (cheaper)'], ['boom', 'Market Boom (pricier)']]), num('mk-percent', 'Percent', 30), num('mk-minutes', 'Minutes', 15)) +
+          row(btn('mk-go', 'Start'), btn('mk-stop', 'End early', true)) + '<div id="t7-mk-status" class="modal-subtitle"></div>', 'Goat — ') +
+        sec('Stock market', 'Set a stock’s price, change how much it swings each minute, or freeze the whole market. Players see the change straight away.',
+          row(sel('gm-symbol', []), num('gm-price', 'New price', 100, 1), btn('gm-price-go', 'Set price')) +
+          row(num('gm-vol', 'Swing % per minute (0–20)', 2, 0), btn('gm-vol-go', 'Set swing')) +
+          row(btn('gm-pause', 'Freeze market', true), btn('gm-resume', 'Resume market')) +
+          '<div id="t7-gm-status" class="modal-subtitle"></div><div id="t7-gm-list" class="granted-user-list"></div>', 'Goat — ')) +
+        (!isFull() ? '' :
         sec('Treasure Chest', 'Puts a chest on everyone’s screen. The first person to click it wins the Seals (they are minted and logged).',
           row(num('chest-amount', 'Seals', 50), num('chest-seconds', 'Seconds it stays', 60)) +
           row(inp('chest-msg', 'Message (optional)')) + btn('chest-go', 'Drop chest')) +
@@ -254,9 +297,6 @@
           row(inp('trivia-q', 'Question')) + row(inp('trivia-a', 'Answer (or answer1 | answer2)')) +
           row(num('trivia-amount', 'Seals', 50), num('trivia-seconds', 'Seconds', 60)) +
           row(btn('trivia-go', 'Start trivia'), btn('trivia-stop', 'Cancel round', true))) +
-        sec('Market Crash / Boom', 'Scales every stock price for a while. It is applied to what players see and trade at; the underlying prices keep moving as usual.',
-          row(sel('mk-kind', [['crash', 'Market Crash (cheaper)'], ['boom', 'Market Boom (pricier)']]), num('mk-percent', 'Percent', 30), num('mk-minutes', 'Minutes', 15)) +
-          row(btn('mk-go', 'Start'), btn('mk-stop', 'End early', true)) + '<div id="t7-mk-status" class="modal-subtitle"></div>') +
         sec('Shop Sale', 'Discounts every paid shop item for everyone.',
           row(num('sale-percent', 'Percent off', 25), num('sale-minutes', 'Minutes', 60)) +
           row(inp('sale-msg', 'Message (optional)')) + row(btn('sale-go', 'Start sale'), btn('sale-stop', 'End early', true)) + '<div id="t7-sale-status" class="modal-subtitle"></div>') +
@@ -284,21 +324,33 @@
         sec('Game spotlight', 'Features a game on the homepage and gives players bonus Seals for the time they play it (measured by the server), up to a cap per player.',
           row(sel('sp-game', [])) + row(num('sp-rate', 'Bonus Seals per minute', 2, 0.5), num('sp-cap', 'Max per player', 25), num('sp-hours', 'Hours', 24)) +
           row(btn('sp-go', 'Start spotlight'), btn('sp-stop', 'End early', true)) + '<div id="t7-sp-status" class="modal-subtitle"></div>') +
-        sec('Recent events', '', '<div id="t7-history" class="granted-user-list"></div>');
+        sec('Recent events', '', '<div id="t7-history" class="granted-user-list"></div>'));
       panel.appendChild(wrap);
       bind();
       refresh();
-      setInterval(function () { if ($('t7-chest-amount') && $('admin-overlay') && !$('admin-overlay').classList.contains('hidden')) refresh(); }, 15000);
+      setInterval(function () { if ($('t7-fm-user') && $('admin-overlay') && !$('admin-overlay').classList.contains('hidden')) refresh(); }, 15000);
     }
 
     function bind() {
       wire('fm-grant', function () { return req('/api/tier7/frontmen', 'POST', { username: val('fm-user') }); }, 'Frontman granted.');
       wire('fm-temp', function () { return req('/api/tier7/frontmen/temp', 'POST', { username: val('fm-user'), hours: val('fm-hours') }); }, 'Temporary Frontman granted.');
+      $('t7-ss-on').addEventListener('change', function (e) {
+        var box = e.target;
+        req('/api/tier7/school-safe', 'POST', { enabled: box.checked }).then(refresh).catch(async function (err) { box.checked = !box.checked; await SealDialog.alert(err.message); });
+      });
+      wire('ss-add', function () { var w = val('ss-word'); return req('/api/tier7/school-safe/words', 'POST', { word: w }).then(function (r) { $('t7-ss-word').value = ''; return r; }); }, 'Word added.');
+      if (isGoat()) {
+        wire('mk-go', function () { return req('/api/tier7/market-event', 'POST', { kind: val('mk-kind'), percent: val('mk-percent'), minutes: val('mk-minutes') }); }, 'Market event started.');
+        wire('mk-stop', function () { return req('/api/tier7/market-event', 'DELETE'); }, 'Ended.');
+        wire('gm-price-go', function () { return req('/api/goat/market/price', 'POST', { symbol: val('gm-symbol'), price: val('gm-price') }); }, 'Price set.');
+        wire('gm-vol-go', function () { return req('/api/goat/market/volatility', 'POST', { symbol: val('gm-symbol'), percent: val('gm-vol') }); }, 'Swing set.');
+        wire('gm-pause', function () { return req('/api/goat/market/pause', 'POST', { paused: true }); }, 'Market frozen.');
+        wire('gm-resume', function () { return req('/api/goat/market/pause', 'POST', { paused: false }); }, 'Market running.');
+      }
+      if (!isFull()) return; // Administrator+ and Goat stop here: the rest is Severity only
       wire('chest-go', function () { return req('/api/tier7/chest', 'POST', { amount: val('chest-amount'), seconds: val('chest-seconds'), message: val('chest-msg') }); }, 'Chest dropped.');
       wire('trivia-go', function () { return req('/api/tier7/trivia', 'POST', { question: val('trivia-q'), answer: val('trivia-a'), amount: val('trivia-amount'), seconds: val('trivia-seconds') }); }, 'Trivia started.');
       wire('trivia-stop', function () { return req('/api/tier7/trivia', 'DELETE'); }, 'Round cancelled.');
-      wire('mk-go', function () { return req('/api/tier7/market-event', 'POST', { kind: val('mk-kind'), percent: val('mk-percent'), minutes: val('mk-minutes') }); }, 'Market event started.');
-      wire('mk-stop', function () { return req('/api/tier7/market-event', 'DELETE'); }, 'Ended.');
       wire('sale-go', function () { return req('/api/tier7/sale', 'POST', { percent: val('sale-percent'), minutes: val('sale-minutes'), message: val('sale-msg') }); }, 'Sale started.');
       wire('sale-stop', function () { return req('/api/tier7/sale', 'DELETE'); }, 'Sale ended.');
       wire('bounty-go', function () { return req('/api/tier7/bounties', 'POST', { username: val('bounty-user'), amount: val('bounty-amount'), hours: val('bounty-hours'), note: val('bounty-note') }); }, 'Bounty placed.');
@@ -317,7 +369,7 @@
 
       $('t7-ghost').addEventListener('change', function (e) {
         var box = e.target;
-        req('/api/tier7/ghost', 'POST', { enabled: box.checked }).catch(function (err) { box.checked = !box.checked; alert(err.message); });
+        req('/api/tier7/ghost', 'POST', { enabled: box.checked }).catch(async function (err) { box.checked = !box.checked; await SealDialog.alert(err.message); });
       });
 
       var syncRepeat = function () {
@@ -364,18 +416,18 @@
       document.querySelectorAll(selector).forEach(function (b) {
         b.addEventListener('click', function () {
           b.disabled = true;
-          Promise.resolve(fn(b)).then(refresh).catch(function (e) { alert(e.message); b.disabled = false; });
+          Promise.resolve(fn(b)).then(refresh).catch(async function (e) { await SealDialog.alert(e.message); b.disabled = false; });
         });
       });
     }
     function status(id, text) { var el = $(id); if (el) el.textContent = text; }
 
     function refresh() {
-      return Promise.all([req('/api/tier7/state'), req('/api/tier7/frontmen')]).then(function (r) {
-        STATE = r[0]; var fm = r[1];
+      return Promise.all([isFull() ? req('/api/tier7/state') : Promise.resolve(null), req('/api/tier7/frontmen'), isGoat() ? req('/api/goat/market') : Promise.resolve(null), req('/api/tier7/school-safe')]).then(function (r) {
+        STATE = r[0]; var fm = r[1]; var gm = r[2]; var ss = r[3];
         var now = Date.now();
-        var ef = STATE.effects;
-        if (!ef) return;
+        var ef = STATE && STATE.effects;
+        if (isFull() && !ef) return;
 
         var rows = [];
         (fm.granted || []).forEach(function (u) { rows.push(userRow(u, '', '<button class="chip-btn" data-fm-revoke="' + esc(u) + '">Revoke</button>')); });
@@ -384,13 +436,24 @@
         (fm.configured || []).filter(function (u) { return !granted.has(u.toLowerCase()); }).forEach(function (u) { rows.push(userRow(u, 'owner', '')); });
         setList('t7-fm-list', rows, 'Nobody has been granted Frontman here.');
         act('[data-fm-revoke]', function (b) { return req('/api/tier7/frontmen/' + encodeURIComponent(b.dataset.fmRevoke), 'DELETE'); });
+        $('t7-ss-on').checked = !!ss.enabled;
+        status('t7-ss-status', ss.enabled ? 'On' + (ss.changedBy ? ' — switched on by ' + ss.changedBy : '') + '. ' + ss.defaultWords + ' built-in words + your ' + ss.words.length + '.' : 'Off. Nothing is being filtered.');
+        setList('t7-ss-list', ss.words.map(function (w) { return userRow(w, 'custom', '<button class="chip-btn" data-ss-remove="' + esc(w) + '">Remove</button>'); }), 'No custom words yet.');
+        setList('t7-ss-flagged', (ss.flaggedUsers || []).map(function (u) { return userRow(u, '', ''); }), ss.enabled ? 'None.' : 'Shown while School-safe mode is on.');
+        act('[data-ss-remove]', function (b) { return req('/api/tier7/school-safe/words/' + encodeURIComponent(b.dataset.ssRemove), 'DELETE'); });
+        if (gm) {
+          fillSelect('gm-symbol', gm.stocks.map(function (x) { return [x.symbol, x.symbol + ' — ' + x.name]; }), true);
+          setList('t7-gm-list', gm.stocks.map(function (x) { return userRow(x.symbol + ' — ' + x.name, x.price + ' Seals · swing ' + x.volatilityPercent + '%', ''); }), 'No stocks.');
+          status('t7-gm-status', gm.paused ? 'The market is frozen: prices are holding still.' : 'The market is running.');
+          status('t7-mk-status', gm.event ? (gm.event.kind === 'crash' ? 'Crash' : 'Boom') + ' ' + gm.event.percent + '% — ' + fmtMs(gm.event.remainingMs) + ' left.' : 'No market event running.');
+        }
+        if (!isFull()) return;
 
         fillSelect('theme-id', STATE.themes.map(function (t) { return [t.id, t.label]; }), true);
         fillSelect('room', STATE.rooms.map(function (r) { return [r.id, '# ' + r.name]; }), true);
         fillSelect('sp-game', STATE.games.map(function (g) { return [g.id, g.name]; }), true);
         $('t7-ghost').checked = !!STATE.ghost;
 
-        status('t7-mk-status', ef.market ? (ef.market.kind === 'crash' ? 'Crash' : 'Boom') + ' ' + ef.market.percent + '% — ' + fmtMs(ef.market.remainingMs) + ' left.' : 'No market event running.');
         status('t7-sale-status', ef.sale ? ef.sale.percent + '% off — ' + fmtMs(ef.sale.remainingMs) + ' left.' : 'No sale running.');
         status('t7-crown-status', ef.crown ? ef.crown.username + ' is crowned — ' + fmtMs(ef.crown.remainingMs) + ' left.' : 'Nobody is crowned.');
         status('t7-theme-status', ef.theme ? ef.theme.label + ' — ' + fmtMs(ef.theme.remainingMs) + ' left.' : 'Normal theme.');
@@ -449,143 +512,4 @@
     card.querySelector('b').textContent = sp.gameName;
   }
   window.addEventListener('DOMContentLoaded', function () { if (window.Tier7Live) Tier7Live.onChange(draw); });
-})();
-
-/* Goat powers: the "Goat" group in the Admin Panel (poll veto, take shares / net worth, tax, revoke chat)
- * and the taxed player's "pay up" bar. Server side: server/goat-powers.js. */
-(function () {
-  'use strict';
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var req = function (path, method, body) {
-    return API._req(path, { method: method || 'GET', body: body === undefined ? undefined : JSON.stringify(body) });
-  };
-  var fmt = function (n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-
-  /* ---- the taxed player: a bar with a Pay button ---- */
-  var bar = null;
-  function drawTax(t) {
-    if (!t || !(t.owed > 0)) { if (bar) { bar.remove(); bar = null; } return; }
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.className = 'goat-tax-bar';
-      bar.innerHTML = '<span class="goat-tax-text"></span><button type="button" class="btn-primary goat-tax-pay">Pay</button><span class="goat-tax-err"></span>';
-      document.body.appendChild(bar);
-      bar.querySelector('.goat-tax-pay').addEventListener('click', function () {
-        var err = bar.querySelector('.goat-tax-err');
-        err.textContent = '';
-        req('/api/tax/pay', 'POST', {}).then(function (r) { drawTax({ owed: r.owed }); if (r.owed > 0) loadTax(); })
-          .catch(function (e) { err.textContent = e.message || String(e); });
-      });
-    }
-    bar.querySelector('.goat-tax-text').textContent = 'You owe ' + fmt(t.owed) + ' Seals in tax' + (t.reason ? ' (' + t.reason + ')' : '') + '. Until it is paid you can’t play games or chat.';
-  }
-  function loadTax() {
-    return fetch('/api/tax', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(drawTax).catch(function () {});
-  }
-  function onGoat(e) {
-    var d; try { d = JSON.parse(e.data); } catch (x) { return; }
-    if (d && d.kind === 'tax') loadTax();
-  }
-  function startTax() {
-    loadTax();
-    if (typeof SiteEvents !== 'undefined') SiteEvents.on('goat', onGoat);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startTax); else startTax();
-
-  /* ---- admin panel group ---- */
-  var T = 'Goat — ';
-  function sec(title, desc, inner) {
-    return '<div class="admin-divider"></div><label class="field-label">' + T + title + '</label>' +
-      (desc ? '<p class="modal-subtitle" style="margin-bottom:12px;">' + desc + '</p>' : '') +
-      '<div class="overseer-box">' + inner + '<p class="form-error hidden" data-err></p><p class="form-success hidden" data-ok></p></div>';
-  }
-  var inp = function (id, ph, type, extra) { return '<input type="' + (type || 'text') + '" id="gt-' + id + '" placeholder="' + ph + '" ' + (extra || '') + ' style="flex:1;min-width:110px;">'; };
-  var row = function () { return '<div class="overseer-row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">' + Array.prototype.join.call(arguments, '') + '</div>'; };
-  var btn = function (id, text, ghost) { return '<button class="' + (ghost ? 'btn-ghost' : 'btn-primary') + '" style="width:auto;" id="gt-' + id + '" type="button">' + text + '</button>'; };
-  var val = function (id) { var el = $('gt-' + id); return el ? el.value : ''; };
-  var userRow = function (left, right) { return '<div class="granted-user-row"><span>' + left + '</span>' + right + '</div>'; };
-
-  function box(id) { var b = $('gt-' + id); return b ? b.closest('.overseer-box') : null; }
-  function say(id, ok, text) {
-    var b = box(id); if (!b) return;
-    var err = b.querySelector('[data-err]'), good = b.querySelector('[data-ok]');
-    err.classList.add('hidden'); good.classList.add('hidden');
-    var el = ok ? good : err; el.textContent = text; el.classList.remove('hidden');
-  }
-  function wire(id, fn, okText, after) {
-    var b = $('gt-' + id);
-    if (!b) return;
-    b.addEventListener('click', function () {
-      b.disabled = true;
-      Promise.resolve().then(fn).then(function (r) { say(id, true, typeof okText === 'function' ? okText(r) : okText); if (after) after(r); })
-        .catch(function (e) { say(id, false, e.message || String(e)); })
-        .then(function () { b.disabled = false; });
-    });
-  }
-
-  function loadPolls() {
-    return req('/api/goat/polls').then(function (list) {
-      var el = $('gt-polls');
-      if (!el) return;
-      el.innerHTML = list.slice(0, 15).map(function (p) {
-        var state = p.vetoed ? 'vetoed by ' + esc(p.vetoedBy) : p.closed ? 'closed' : 'open';
-        var action = p.vetoed ? '' : p.byOwner ? '<span class="owner-tag">owner’s poll</span>' : '<button type="button" class="btn-ghost" data-gt-veto="' + esc(p.id) + '" style="width:auto;">Veto</button>';
-        return userRow('<b>' + esc(p.question) + '</b> <small>by ' + esc(p.createdBy || '?') + ' · ' + state + ' · ' + p.votes + ' votes</small>', action);
-      }).join('') || '<p class="modal-subtitle">No polls.</p>';
-    }).catch(function () {});
-  }
-  function loadTaxed() {
-    return req('/api/goat/tax').then(function (list) {
-      var el = $('gt-taxed'); if (!el) return;
-      el.innerHTML = list.map(function (t) { return userRow(esc(t.username) + ' owes <b>' + fmt(t.owed) + '</b> <small>' + esc(t.reason) + '</small>', '<button type="button" class="btn-ghost" data-gt-waive="' + esc(t.username) + '" style="width:auto;">Waive</button>'); }).join('') || '<p class="modal-subtitle">Nobody owes tax.</p>';
-    }).catch(function () {});
-  }
-  function loadRevoked() {
-    return req('/api/goat/chat-revoked').then(function (list) {
-      var el = $('gt-revoked'); if (!el) return;
-      el.innerHTML = list.map(function (t) { return userRow(esc(t.username) + ' <small>' + esc(t.reason) + '</small>', '<button type="button" class="btn-ghost" data-gt-restore="' + esc(t.username) + '" style="width:auto;">Give chat back</button>'); }).join('') || '<p class="modal-subtitle">Nobody’s chat is revoked.</p>';
-    }).catch(function () {});
-  }
-
-  function setup() {
-    var panel = $('tier3-panel');
-    if (!panel || $('gt-polls')) return;
-    var wrap = document.createElement('div');
-    wrap.innerHTML =
-      sec('Veto polls', 'Cancel a poll an admin made: it closes at once and disappears for everyone. A poll made by the owner (a Severity) can’t be vetoed.', '<div id="gt-polls" class="granted-user-list"></div>') +
-      sec('Take shares or net worth', 'Takes a player’s shares (all of them, or just one stock), or their whole net worth: every share and all their Seals. It can’t be undone.',
-        row(inp('seize-user', 'Username'), inp('seize-symbol', 'Stock symbol (optional, shares only)')) +
-        row('<select id="gt-seize-what" style="flex:1;min-width:130px;"><option value="shares">Take shares</option><option value="networth">Take net worth (shares + Seals)</option></select>', btn('seize-go', 'Take'))) +
-      sec('Tax', 'Tax a player from 1 to 1,000,000,000,000,000 Seals. Until they pay it they can’t play games or chat. You can waive it.',
-        row(inp('tax-user', 'Username'), inp('tax-amount', 'Amount (1 to 1 quadrillion)', 'number', 'min="1" max="1000000000000000" step="any"')) +
-        row(inp('tax-reason', 'Reason (optional)')) + row(btn('tax-go', 'Levy tax')) + '<div id="gt-taxed" class="granted-user-list"></div>') +
-      sec('Revoke chat', 'Takes a player’s chat away until you give it back. They can still read.',
-        row(inp('rv-user', 'Username'), inp('rv-reason', 'Reason (optional)')) + row(btn('rv-go', 'Revoke chat')) + '<div id="gt-revoked" class="granted-user-list"></div>');
-    panel.appendChild(wrap);
-
-    wire('seize-go', function () {
-      var what = val('seize-what');
-      if (what === 'networth' && !confirm('Take ' + val('seize-user') + '’s entire net worth (all shares and Seals)?')) return Promise.reject(new Error('Cancelled.'));
-      return req('/api/goat/market/seize', 'POST', { username: val('seize-user'), what: what, symbol: what === 'shares' ? val('seize-symbol') : '' });
-    }, function (r) { return 'Taken: ' + (Object.keys(r.shares).length ? Object.keys(r.shares).map(function (k) { return r.shares[k] + ' ' + k; }).join(', ') : 'no shares') + (r.seals > 0 ? ' and ' + fmt(r.seals) + ' Seals' : '') + '.'; });
-    wire('tax-go', function () { return req('/api/goat/tax', 'POST', { username: val('tax-user'), amount: val('tax-amount'), reason: val('tax-reason') }); }, function (r) { return 'Taxed. They now owe ' + fmt(r.owed) + '.'; }, loadTaxed);
-    wire('rv-go', function () { return req('/api/goat/chat-revoke', 'POST', { username: val('rv-user'), reason: val('rv-reason') }); }, 'Chat revoked.', loadRevoked);
-
-    // The panel organizer moves these sections around, so listen on the document rather than the panel.
-    document.addEventListener('click', function (e) {
-      var t = e.target; if (!t || !t.getAttribute) return;
-      var id;
-      if ((id = t.getAttribute('data-gt-veto'))) {
-        if (!confirm('Veto this poll? It closes now and can’t be brought back.')) return;
-        req('/api/goat/polls/' + encodeURIComponent(id) + '/veto', 'POST', {}).then(loadPolls).catch(function (err) { alert(err.message || String(err)); });
-      } else if ((id = t.getAttribute('data-gt-waive'))) {
-        req('/api/goat/tax/waive', 'POST', { username: id }).then(loadTaxed).catch(function (err) { alert(err.message || String(err)); });
-      } else if ((id = t.getAttribute('data-gt-restore'))) {
-        req('/api/goat/chat-revoke/' + encodeURIComponent(id), 'DELETE').then(loadRevoked).catch(function (err) { alert(err.message || String(err)); });
-      }
-    });
-    loadPolls(); loadTaxed(); loadRevoked();
-  }
-  window.GoatAdmin = { setup: setup };
 })();

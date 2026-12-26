@@ -22,8 +22,8 @@
   --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --font-serif:   'Fraunces', 'Iowan Old Style', Georgia, serif;
   --font-mono:    'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --wob:    15px 20px 14px 19px / 19px 14px 20px 15px;
-  --wob-sm: 9px 12px 8px 11px / 11px 8px 12px 9px;
+  --wob:    16px;
+  --wob-sm: 10px;
   --radius-sm: 9px; --radius-md: 13px; --radius-lg: 18px; --radius-xl: 22px;
   --header-h: 62px;
 }
@@ -85,8 +85,22 @@
 :root:root:root:root :focus-visible { outline: 2px dashed var(--sv-pink); outline-offset: 3px; }
 :root:root:root:root[data-theme="light"] :focus-visible { outline-color: #8a2fbf; }
 :root:root:root:root a { text-underline-offset: 3px; }
-:root:root:root:root body { scrollbar-color: var(--border-2) transparent; }
-:root:root:root:root body::-webkit-scrollbar-thumb { background: var(--border-2); }
+/* scrollbars: a lilac pill that warms to pink on hover/drag, site-wide (chat.css overrides these inside .dc-app) */
+/* Chrome/Safari: style with ::-webkit-scrollbar, and keep the standard properties unset (style.css sets them on body) or the pill is ignored */
+@supports selector(::-webkit-scrollbar) {
+  :root:root:root:root, :root:root:root:root * { scrollbar-width: auto; scrollbar-color: auto; }
+}
+/* Firefox has no ::-webkit-scrollbar, so it gets the standard properties instead */
+@supports not selector(::-webkit-scrollbar) {
+  :root:root:root:root, :root:root:root:root * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--sv-lilac) 60%, transparent) transparent; }
+}
+:root:root:root:root::-webkit-scrollbar, :root:root:root:root *::-webkit-scrollbar { width: 12px; height: 12px; }
+:root:root:root:root::-webkit-scrollbar-track, :root:root:root:root *::-webkit-scrollbar-track { background: transparent; }
+:root:root:root:root::-webkit-scrollbar-corner, :root:root:root:root *::-webkit-scrollbar-corner { background: transparent; }
+:root:root:root:root::-webkit-scrollbar-button, :root:root:root:root *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:root:root:root:root::-webkit-scrollbar-thumb, :root:root:root:root *::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--sv-lilac) 60%, transparent); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 36px; min-width: 36px; }
+:root:root:root:root::-webkit-scrollbar-thumb:hover, :root:root:root:root *::-webkit-scrollbar-thumb:hover { background: var(--sv-lilac); background-clip: padding-box; }
+:root:root:root:root::-webkit-scrollbar-thumb:active, :root:root:root:root *::-webkit-scrollbar-thumb:active { background: var(--sv-pink); background-clip: padding-box; }
 :root:root:root:root h1, :root:root:root:root h2, :root:root:root:root h3 { font-weight: 600; }
 
 /* serif headings: the "Welcome to" voice */
@@ -107,6 +121,11 @@
 /* ── header: a plain bar with a hand-drawn wavy underline ── */
 :root:root:root:root .site-header, :root:root:root:root:not([data-theme="light"]) .site-header, :root:root:root:root[data-theme="light"] .site-header {
   background: var(--bg); box-shadow: none; border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0 22px;
+}
+/* fill above the wave with the header colour, so the page can't show through it */
+:root:root:root:root .site-header::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px; pointer-events: none;
+  background: var(--bg); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4 T36 4 T48 4 V0 H0 Z'/%3E%3C/svg%3E") repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4 T36 4 T48 4 V0 H0 Z'/%3E%3C/svg%3E") repeat-x;
 }
 :root:root:root:root .site-header::after, :root:root:root:root:not([data-theme="light"]) .site-header::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px; pointer-events: none; opacity: .9;
@@ -137,10 +156,10 @@
   :root:root:root:root .dock-item, :root:root:root:root:not([data-theme="light"]) .dock-item {
     background: none; border: 0; box-shadow: none; border-radius: var(--wob-sm); color: var(--text-2); filter: none; padding: 0 12px; position: relative;
   }
-  :root:root:root:root .dock-item:hover, :root:root:root:root:not([data-theme="light"]) .dock-item:hover { background: var(--bg-3); color: var(--text); filter: none; transform: rotate(-1.5deg); }
+  :root:root:root:root .dock-item:hover, :root:root:root:root:not([data-theme="light"]) .dock-item:hover { background: var(--bg-3); color: var(--text); filter: none; transform: none; }
   :root:root:root:root .dock-item.active, :root:root:root:root:not([data-theme="light"]) .dock-item.active { background: none; color: var(--text); box-shadow: none; border: 0; }
   :root:root:root:root .dock-item.active::before {
-    content: ""; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 12px; z-index: -1; transform: rotate(-1.2deg);
+    content: ""; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 12px; z-index: -1; transform: none;
     background: var(--sv-pink); opacity: .5; border-radius: 3px 8px 4px 7px;
   }
   :root:root:root:root[data-theme="light"] .dock-item.active::before { background: var(--sv-lilac); opacity: .65; }
@@ -155,7 +174,7 @@
 }
 
 @media (min-width: 921px) and (max-width: 1420px) {
-  :root:root:root:root .dock-item.active::before { inset: 2px 3px; height: auto; opacity: 1; transform: rotate(-3deg); border-radius: 12px 16px 11px 15px / 15px 11px 16px 12px; background: var(--sv-pink); }
+  :root:root:root:root .dock-item.active::before { inset: 2px 3px; height: auto; opacity: 1; transform: none; border-radius: 12px; background: var(--sv-pink); }
   :root:root:root:root[data-theme="light"] .dock-item.active::before { background: var(--sv-pink); opacity: 1; }
   :root:root:root:root .dock-item.active .icon, :root:root:root:root .dock-item.active i, :root:root:root:root:not([data-theme="light"]) .dock-item.active .icon, :root:root:root:root:not([data-theme="light"]) .dock-item.active i { color: #25102f; }
 }
@@ -168,13 +187,17 @@
 :root:root:root:root .btn-primary:hover:not(:disabled), :root:root:root:root .btn-cta:hover, :root:root:root:root .btn-orange:hover { background: #f8b6d7; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--sv-lilac); filter: none; }
 :root:root:root:root .btn-primary:active:not(:disabled), :root:root:root:root .btn-cta:active, :root:root:root:root .btn-orange:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--sv-lilac); background: var(--sv-pink); filter: none; }
 :root:root:root:root .btn-primary:disabled { background: var(--sv-pink); opacity: .45; box-shadow: none; }
+/* sticker buttons: shift and shadow must tween together on the same clock, or the shadow seems to travel with the button */
+:root:root:root:root .btn-primary, :root:root:root:root .btn-cta, :root:root:root:root .btn-orange {
+  transition: transform .14s var(--ease, cubic-bezier(.22,1,.36,1)), box-shadow .14s var(--ease, cubic-bezier(.22,1,.36,1)), background-color .15s ease, border-color .15s ease, opacity .18s ease;
+}
 :root:root:root:root[data-theme="light"] .btn-primary, :root:root:root:root[data-theme="light"] .btn-cta { box-shadow: 3px 3px 0 #2a1233; }
 :root:root:root:root[data-theme="light"] .btn-primary:hover:not(:disabled), :root:root:root:root[data-theme="light"] .btn-cta:hover { box-shadow: 4px 4px 0 #2a1233; }
 :root:root:root:root .btn-ghost, :root:root:root:root .cloak-btn, :root:root:root:root .btn-cta-secondary, :root:root:root:root:not([data-theme="light"]) .btn-ghost, :root:root:root:root:not([data-theme="light"]) .cloak-btn, :root:root:root:root:not([data-theme="light"]) .btn-cta-secondary {
   background: transparent; color: var(--text); border: 2px dashed var(--border-2); border-radius: var(--wob-sm); box-shadow: none; filter: none; font-weight: 600;
 }
 :root:root:root:root .btn-ghost:hover, :root:root:root:root .cloak-btn:hover, :root:root:root:root .btn-cta-secondary:hover, :root:root:root:root:not([data-theme="light"]) .btn-ghost:hover, :root:root:root:root:not([data-theme="light"]) .cloak-btn:hover, :root:root:root:root:not([data-theme="light"]) .btn-cta-secondary:hover {
-  background: var(--bg-3); border-color: var(--sv-pink); border-style: solid; filter: none; transform: rotate(-1deg);
+  background: var(--bg-3); border-color: var(--sv-pink); border-style: solid; filter: none; transform: none;
 }
 :root:root:root:root[data-theme="light"] .btn-ghost:hover, :root:root:root:root[data-theme="light"] .cloak-btn:hover, :root:root:root:root[data-theme="light"] .btn-cta-secondary:hover { border-color: #8a2fbf; }
 :root:root:root:root .btn-cta, :root:root:root:root .btn-cta-secondary { height: 46px; padding: 0 20px; font-size: 15px; }
@@ -212,12 +235,12 @@
 :root:root:root:root .game-card:nth-child(3n), :root:root:root:root .tool-card:nth-child(3n), :root:root:root:root .shop-item:nth-child(3n), :root:root:root:root .sg-card:nth-child(3n) { --sh: #fff0cf; }
 :root:root:root:root[data-theme="light"] .game-card:nth-child(3n), :root:root:root:root[data-theme="light"] .tool-card:nth-child(3n), :root:root:root:root[data-theme="light"] .shop-item:nth-child(3n), :root:root:root:root[data-theme="light"] .sg-card:nth-child(3n) { --sh: #e6cf9b; }
 :root:root:root:root .game-card:hover, :root:root:root:root .tool-card:hover, :root:root:root:root .shop-item:hover, :root:root:root:root .sg-card:hover, :root:root:root:root .feature-card:hover, :root:root:root:root:not([data-theme="light"]) .game-card:hover, :root:root:root:root:not([data-theme="light"]) .tool-card:hover, :root:root:root:root:not([data-theme="light"]) .shop-item:hover, :root:root:root:root:not([data-theme="light"]) .sg-card:hover, :root:root:root:root:not([data-theme="light"]) .feature-card:hover {
-  background: var(--surface); border-color: var(--sh); box-shadow: 7px 7px 0 var(--sh); transform: translate(-3px,-3px) rotate(-0.4deg);
+  background: var(--surface); border-color: var(--sh); box-shadow: 7px 7px 0 var(--sh); transform: translate(-3px,-3px);
 }
-:root:root:root:root .game-thumb { background: var(--bg-3); border-radius: 12px 16px 11px 15px / 15px 11px 16px 12px; }
+:root:root:root:root .game-thumb { background: var(--bg-3); border-radius: 12px; }
 :root:root:root:root .game-name { font-weight: 700; }
 :root:root:root:root .game-tag, :root:root:root:root:not([data-theme="light"]) .game-tag { background: var(--bg-3); color: var(--text-2); border: 1.5px dashed var(--border-2); border-radius: 999px; box-shadow: none; font-weight: 500; }
-:root:root:root:root .game-new, :root:root:root:root:not([data-theme="light"]) .game-new { background: var(--sv-lilac); color: #25102f; border-radius: 999px 8px 999px 8px; font-weight: 700; transform: rotate(3deg); }
+:root:root:root:root .game-new, :root:root:root:root:not([data-theme="light"]) .game-new { background: var(--sv-lilac); color: #25102f; border-radius: 999px 8px 999px 8px; font-weight: 700; transform: none; }
 :root:root:root:root .feature-icon, :root:root:root:root:not([data-theme="light"]) .feature-icon { background: var(--sv-pink); color: #25102f; border-radius: 50% 44% 52% 46%; }
 
 /* ── tables, badges, chat bits that carried the old blue ── */
@@ -247,24 +270,24 @@
 @keyframes sv-sway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
 :root:root:root:root .sv-lede { max-width: 31em; margin: 26px auto 30px; font-size: clamp(17px, 2vw, 20px); line-height: 1.55; color: var(--text-2); text-wrap: balance; }
 :root:root:root:root .sv-hero .hero-cta { gap: 14px; animation: none; }
-:root:root:root:root .sv-hero .hero-cta a:nth-child(2) { transform: rotate(1deg); }
-:root:root:root:root .sv-hero .hero-cta a:nth-child(3) { transform: rotate(-1.2deg); }
-:root:root:root:root .sv-sticker { position: relative; width: min(320px, 74vw); margin: 46px auto 0; transform: rotate(-3deg); }
+:root:root:root:root .sv-hero .hero-cta a:nth-child(2) { transform: none; }
+:root:root:root:root .sv-hero .hero-cta a:nth-child(3) { transform: none; }
+:root:root:root:root .sv-sticker { position: relative; width: min(320px, 74vw); margin: 46px auto 0; transform: none; }
 :root:root:root:root .sv-sticker img { width: 100%; height: auto; filter: drop-shadow(4px 5px 0 var(--sv-lilac)) drop-shadow(-1px -1px 0 var(--sv-cream)) drop-shadow(1px 1px 0 var(--sv-cream)); animation: none; margin: 0; }
-:root:root:root:root .sv-sticker figcaption { margin-top: 14px; text-align: center; font-family: var(--font-serif); font-style: italic; font-size: 17px; color: var(--text-2); transform: rotate(2deg); }
+:root:root:root:root .sv-sticker figcaption { margin-top: 14px; text-align: center; font-family: var(--font-serif); font-style: italic; font-size: 17px; color: var(--text-2); transform: none; }
 
 :root:root:root:root .home-section { max-width: 1080px; margin: 0 auto; padding: 36px 24px 56px; }
 :root:root:root:root .home-eyebrow { display: none; }
 :root:root:root:root .home-heading { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.08; margin-bottom: 28px; }
 :root:root:root:root .feature-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
 :root:root:root:root .feature-card { grid-column: span 2; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-:root:root:root:root .feature-card:nth-child(1) { grid-column: span 3; --sh: var(--sv-pink); transform: rotate(-.7deg); background: color-mix(in srgb, var(--sv-pink) 13%, var(--surface)); }
-:root:root:root:root .feature-card:nth-child(2) { grid-column: span 3; --sh: var(--sv-lilac); transform: rotate(.6deg); background: color-mix(in srgb, var(--sv-lilac) 13%, var(--surface)); }
-:root:root:root:root .feature-card:nth-child(3) { --sh: var(--sv-lilac); transform: rotate(.5deg); }
-:root:root:root:root .feature-card:nth-child(4) { --sh: var(--sv-cream); transform: rotate(-.8deg); }
-:root:root:root:root .feature-card:nth-child(5) { --sh: var(--sv-pink); transform: rotate(.4deg); }
+:root:root:root:root .feature-card:nth-child(1) { grid-column: span 3; --sh: var(--sv-pink); transform: none; background: color-mix(in srgb, var(--sv-pink) 13%, var(--surface)); }
+:root:root:root:root .feature-card:nth-child(2) { grid-column: span 3; --sh: var(--sv-lilac); transform: none; background: color-mix(in srgb, var(--sv-lilac) 13%, var(--surface)); }
+:root:root:root:root .feature-card:nth-child(3) { --sh: var(--sv-lilac); transform: none; }
+:root:root:root:root .feature-card:nth-child(4) { --sh: var(--sv-cream); transform: none; }
+:root:root:root:root .feature-card:nth-child(5) { --sh: var(--sv-pink); transform: none; }
 :root:root:root:root[data-theme="light"] .feature-card:nth-child(4) { --sh: #e6cf9b; }
-:root:root:root:root .feature-card:hover { transform: translate(-3px,-3px) rotate(0deg); }
+:root:root:root:root .feature-card:hover { transform: translate(-3px,-3px); }
 :root:root:root:root .feature-card h3 { font-size: 26px; margin: 4px 0 0; }
 :root:root:root:root .feature-card p { color: var(--text-2); font-size: 15px; line-height: 1.5; }
 :root:root:root:root .feature-link, :root:root:root:root:not([data-theme="light"]) .feature-link { margin-top: auto; padding-top: 6px; color: var(--link); font-weight: 600; text-decoration: underline wavy 1px; text-underline-offset: 5px; }
@@ -275,7 +298,7 @@
 :root:root:root:root .community-card::before, :root:root:root:root:not([data-theme="light"]) .community-card::before { display: none; }
 :root:root:root:root .community-copy p { color: var(--text-2); }
 :root:root:root:root .community-points li i { color: var(--sv-pink); }
-:root:root:root:root .community-widget { border: 2px solid var(--ink); border-radius: var(--wob-sm); box-shadow: 6px 6px 0 var(--sv-pink); transform: rotate(1.2deg); }
+:root:root:root:root .community-widget { border: 2px solid var(--ink); border-radius: var(--wob-sm); box-shadow: 6px 6px 0 var(--sv-pink); transform: none; }
 @media (max-width: 860px) { :root:root:root:root .community-widget { transform: none; } }
 
 /* ── footer ── */
@@ -319,3 +342,10 @@
 :root:root:root:root .t7-chip, :root:root:root:root .t7-spotlight-card, :root:root:root:root .toast { border-radius: var(--wob-sm); }
 
 @media (prefers-reduced-motion: reduce) { :root:root:root:root .sv-welcome .sv-palm { animation: none; } :root:root:root:root .game-card, :root:root:root:root .feature-card, :root:root:root:root .btn-primary { transition: none; } }
+
+/* header logo: nudge the palm up so it sits level with the SEVERE wordmark */
+.header-logo .logo-mark { align-self: center; }
+.header-logo .logo-mark img, .header-logo .logo-img { transform: translateY(-3px); }
+
+/* welcome heading: lift the palm so it sits level with the wordmark (top, not transform: the sway animation owns transform) */
+.sv-welcome .sv-palm { position: relative; top: -.1em; }

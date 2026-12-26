@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
@@ -20,6 +21,8 @@
   <title>Severe — ScreenLink</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
@@ -28,6 +31,8 @@
   <!-- Same-origin ScreenLink server (see server/screenlink-server.js), not the
        external hostless.app/onrender.com demo other pages still point at. -->
   <script src="/socket.io/socket.io.js"></script>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 

@@ -2,26 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>/* engine switch: GUST runs as its own page (gust.html); Scramjet and Ultraviolet are this page */
+(function(){try{var p=new URLSearchParams(location.search);if(window.__SEAL_CHROME||p.get('chrome')==='1'){document.documentElement.setAttribute('data-no-loader','');return}var e=p.get('engine');
+if(e==='scramjet'||e==='ultraviolet'||e==='gust')localStorage.setItem('seal.proxyEngine',e);
+if(localStorage.getItem('seal.proxyEngine')==='gust'&&e!=='scramjet'&&e!=='ultraviolet'){
+var u=p.get('url');
+if(!u){try{var j=JSON.parse(sessionStorage.getItem('seal.tabs')||'null');if(j&&j.urls)u=j.urls[j.cur]||''}catch(x){}}
+location.replace('/gust.html'+(u?'?url='+encodeURIComponent(u):''));}
+}catch(x){}})();</script>
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <title>Browser · Severe</title>
 <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
 <style>
-.tb{position:fixed;top:var(--header-h);left:0;right:0;height:52px;z-index:90;display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--bg-2);border-bottom:1px solid var(--border)}
-.tb-btn{width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--text-2);border-radius:var(--radius-sm);cursor:pointer;transition:background .15s,color .15s,transform .1s}
+/* ── browser chrome: tab strip + toolbar, fixed under the site header ── */
+:root{--tabs-h:42px;--tool-h:50px}
+.tabs{position:fixed;top:var(--header-h);left:0;right:0;height:var(--tabs-h);z-index:91;display:flex;align-items:flex-end;gap:2px;padding:6px 10px 0;background:var(--bg-3);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;flex:0 1 220px;min-width:56px;height:36px;display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:11px 11px 0 0;background:transparent;color:var(--text-2);font:13px var(--font-display);cursor:pointer;user-select:none;transition:background .15s,color .15s}
+.tab:hover{background:var(--bg-4);color:var(--text)}
+.tab.active{background:var(--bg-2);color:var(--text);border-color:var(--border);margin-bottom:-1px;height:37px}
+.tab-ic{flex:0 0 16px;width:16px;height:16px;display:grid;place-items:center;color:var(--text-3)}
+.tab-ic img{width:16px;height:16px;object-fit:contain;border-radius:3px}
+.tab-ic.spin svg{animation:tabspin .8s linear infinite}
+@keyframes tabspin{to{transform:rotate(360deg)}}
+.tab-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-x{flex:0 0 20px;width:20px;height:20px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--text-3);cursor:pointer;opacity:.0;transition:opacity .15s,background .15s}
+.tab:hover .tab-x,.tab.active .tab-x{opacity:1}
+.tab-x:hover{background:var(--bg-4);color:var(--text)}
+.tab-new{flex:0 0 32px;width:32px;height:32px;margin:0 0 2px 4px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--text-2);cursor:pointer}
+.tab-new:hover{background:var(--bg-4);color:var(--text)}
+.tb{position:fixed;top:calc(var(--header-h) + var(--tabs-h));left:0;right:0;height:var(--tool-h);z-index:90;display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--bg-2);border-bottom:1px solid var(--border)}
+.tb-btn{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--text-2);border-radius:var(--radius-sm);cursor:pointer;transition:background .15s,color .15s,transform .1s}
 .tb-btn:hover:not(:disabled){background:var(--bg-4);color:var(--text)}
 .tb-btn:active:not(:disabled){transform:scale(.94)}
 .tb-btn:disabled{opacity:.3;cursor:default}
-.addr{flex:1;min-width:0;height:36px;margin-left:6px;padding:0 16px;background:var(--bg-3);border:1px solid var(--border);border-radius:99px;color:var(--text);font:13.5px var(--font-mono);outline:0;transition:border-color .15s,box-shadow .15s}
+#addr-form{flex:1;display:flex;align-items:center;position:relative;min-width:0;margin-left:6px}
+.addr-ic{position:absolute;left:14px;width:16px;height:16px;display:grid;place-items:center;color:var(--text-3);pointer-events:none}
+.addr{flex:1;min-width:0;height:36px;padding:0 16px 0 38px;background:var(--bg-3);border:1px solid var(--border);border-radius:99px;color:var(--text);font:13.5px var(--font-mono);outline:0;transition:border-color .15s,box-shadow .15s}
 .addr:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
-.bar{position:fixed;top:calc(var(--header-h) + 51px);left:0;height:2px;width:0;opacity:0;background:var(--accent);z-index:91;transition:width .35s ease,opacity .3s}
-#view{position:fixed;left:0;right:0;bottom:0;top:calc(var(--header-h) + 52px);background:var(--bg)}
-#frame{width:100%;height:100%;border:0;background:#fff}
-#ld{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:var(--bg);color:var(--text-2);font:13px var(--font-mono)}
+.bar{position:fixed;top:calc(var(--header-h) + var(--tabs-h) + var(--tool-h) + var(--bm-h) - 1px);left:0;height:2px;width:0;opacity:0;background:var(--accent);z-index:92;transition:width .35s ease,opacity .3s}
+#view{position:fixed;left:0;right:0;bottom:0;top:calc(var(--header-h) + var(--tabs-h) + var(--tool-h) + var(--bm-h));background:var(--bg)}
+.pframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none}
+.pframe.active{display:block}
+/* new-tab page lives inside the view, above the frames */
+#home{position:absolute;inset:0;z-index:1;overflow:auto;display:none;background:var(--bg)}
+#home.show{display:block}
+#home .hero{min-height:100%;padding-top:72px}
+#status{position:absolute;inset:0;z-index:5;display:none;place-items:center;background:var(--bg);color:var(--text-2);padding:24px;text-align:center}
+#status.show{display:grid}
+#status .box{max-width:480px;font-size:15px;line-height:1.6}
+#status h3{margin:0 0 8px;color:var(--text);font-size:20px}
+#status code{font:12.5px var(--font-mono);color:var(--text-3);word-break:break-word}
 .search{display:flex;gap:8px;width:min(620px,100%);margin-bottom:22px;animation:fadeIn 1s ease .2s both}
 .search input{flex:1;min-width:0;height:50px;padding:0 20px;background:var(--surface);border:1px solid var(--border-2);border-radius:var(--radius-md);color:var(--text);font:15px var(--font-display);outline:0;transition:border-color .15s,box-shadow .15s}
 .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
@@ -33,7 +72,69 @@
 .modal label.field-label{display:block;margin:14px 0 6px}
 .modal .btn-primary{margin-top:18px}
 .modal-note{font-size:12.5px;line-height:1.55;color:var(--text-3);margin-top:8px}
+.eng{flex:0 0 auto;display:flex;margin-left:8px;padding:3px;gap:2px;background:var(--bg-3);border:1px solid var(--border);border-radius:99px}
+.eng button{height:28px;padding:0 12px;border:0;border-radius:99px;background:none;color:var(--text-2);font:600 12px var(--font-display);cursor:pointer;transition:background .15s,color .15s}
+.eng button:hover{color:var(--text)}
+.eng button.on{background:var(--accent);color:#fff;cursor:default}
+.gmenu{position:fixed;z-index:210;top:calc(var(--header-h) + var(--tabs-h) + var(--tool-h) - 4px);right:12px;min-width:220px;padding:6px;background:var(--bg-2);border:1px solid var(--border-2);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);display:none}
+.gmenu.show{display:block}
+.gmenu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;height:34px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);font:13px var(--font-display);cursor:pointer;text-align:left}
+.gmenu button:hover{background:var(--bg-4)}
+.gmenu .sub{color:var(--text-3);font:12px var(--font-mono)}
+#gmask{position:fixed;inset:0;z-index:200;display:none}
+#gmask.show{display:block}
+#b-tools{display:none}
+#b-inject{font:700 12px var(--font-mono)}
+#bmbar{position:fixed;left:0;right:0;top:calc(var(--header-h) + var(--tabs-h) + var(--tool-h));height:var(--bm-h);z-index:89;display:none;align-items:center;gap:4px;padding:0 12px;overflow-x:auto;background:var(--bg-2);border-bottom:1px solid var(--border);scrollbar-width:none}
+:root{--bm-h:0px}
+html.has-bm{--bm-h:34px}
+html.has-bm #bmbar{display:flex}
+html.chrome #bmbar{display:none}
+#bmbar button{flex:0 0 auto;max-width:180px;height:26px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--border);border-radius:8px;background:var(--bg-3);color:var(--text);font:12px var(--font-display);cursor:pointer}
+#bmbar button:hover{background:var(--bg-4)}
+#inj-toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:220;max-width:90vw;padding:8px 14px;background:var(--bg-2);border:1px solid var(--border-2);border-radius:var(--radius-md);color:var(--text);font:13px var(--font-display);overflow-wrap:anywhere}
+#inj-toast:empty{display:none}
+html.chrome #b-inject{display:none}
+#injdlg .modal{max-height:85vh;overflow:auto}
+#injdlg input[type=text],#injdlg select,#injdlg textarea{width:100%;box-sizing:border-box;margin:0}
+#injdlg textarea{resize:vertical;padding:8px;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font:12px var(--font-mono)}
+#inj-code{min-height:180px}
+#injdlg .inj-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+#ext-icons{display:flex;gap:4px;min-width:0;max-width:30vw;overflow-x:auto;scrollbar-width:none}
+#ext-icons img{width:18px;height:18px;object-fit:contain}
+#ext-icons .letter{font:700 14px var(--font-display)}
+html.chrome #ext-icons{display:none}
+.ext-ic{width:20px;height:20px;object-fit:contain}
+#extdlg .modal{max-height:85vh;overflow:auto}
+#ext-list{margin:6px 0 14px}
+.ext{padding:10px 0;border-bottom:1px solid var(--border)}
+.ext-h{display:flex;align-items:center;gap:8px}
+.ext-h b{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--text)}
+.ext .modal-note{margin-top:3px}
+.ext-row{display:flex;gap:8px;margin-top:8px}
+.ext-row input{flex:1;min-width:0;margin:0}
+#ext-msg{min-height:1.5em;overflow-wrap:anywhere}
+#b-shield{position:relative}
+#b-shield.on{color:var(--accent)}
+#b-shield .n{position:absolute;right:0;bottom:1px;min-width:14px;padding:0 3px;border-radius:99px;background:var(--accent);color:#fff;font:600 9.5px/14px var(--font-mono)}
+#b-shield .n:empty{display:none}
+html.chrome #b-shield{display:none}
+#shield{width:290px;padding:14px}
+#extpop{padding:0;overflow:hidden;min-width:0;background:#fff}
+#extframe{display:block;border:0;max-width:calc(100vw - 26px);max-height:calc(100vh - var(--header-h) - var(--tabs-h) - var(--tool-h) - 16px)}
+#shield h4{margin:0 0 2px;font:600 14px var(--font-display);color:var(--text)}
+#shield .sub{display:block;margin-bottom:8px;overflow-wrap:anywhere}
+#shield button{justify-content:center;margin-top:6px;border:1px solid var(--border)}
+#shield button:disabled{opacity:.4;cursor:default}
+#shield summary{margin-top:12px;cursor:pointer;font:12.5px var(--font-display);color:var(--text-2)}
+#shield textarea{width:100%;box-sizing:border-box;margin-top:8px;min-height:90px;resize:vertical;padding:8px;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font:12px var(--font-mono)}
+html.chrome #b-tools{display:grid}
+html.chrome,html.chrome body{background:transparent!important}
+html.chrome #view,html.chrome #status{display:none!important}
+@media (max-width:640px){.tab{flex-basis:140px}.tb{padding:0 6px}#b-home{display:none}}
 </style>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -45,513 +146,898 @@
   </div>
 </header>
 
-<main id="home" class="hero">
-  <div class="hero-bg"><div class="hex-grid"></div></div>
-  <div class="hero-content">
-    <h1 class="hero-title">The open web, right here.</h1>
-    <p class="hero-sub">Type an address or a search. Pages load through a tunnel and render inside Severe, with nothing to install.</p>
-    <form class="search" id="home-form">
-      <input id="home-input" type="text" placeholder="Search or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
-      <button class="btn-cta" type="submit">Go</button>
-    </form>
-    <div class="chips">
-      <a class="btn-cta-secondary" data-go="https://en.wikipedia.org">Wikipedia</a>
-      <a class="btn-cta-secondary" data-go="https://html.duckduckgo.com/html/">DuckDuckGo</a>
-      <a class="btn-cta-secondary" data-go="https://news.ycombinator.com">Hacker News</a>
-      <a class="btn-cta-secondary" data-go="https://example.com">example.com</a>
-    </div>
-    <p class="hint">// needs a Wisp server, set it in Settings</p>
-  </div>
-</main>
+<div class="tabs" id="tabs" role="tablist" aria-label="Tabs">
+  <button class="tab-new" id="new-tab" title="New tab" aria-label="New tab" data-ic="plus"></button>
+</div>
 
-<div class="tb hidden" id="tb">
-  <button class="tb-btn" id="b-back" title="Back" data-ic="arrow-left" disabled></button>
-  <button class="tb-btn" id="b-fwd" title="Forward" data-ic="arrow-right" disabled></button>
-  <button class="tb-btn" id="b-reload" title="Reload" data-ic="rotate-cw"></button>
-  <button class="tb-btn" id="b-home" title="Home" data-ic="house"></button>
-  <form id="addr-form" style="flex:1;display:flex;min-width:0">
+<div class="tb" id="tb">
+  <button class="tb-btn" id="b-back" title="Back" aria-label="Back" data-ic="arrow-left"></button>
+  <button class="tb-btn" id="b-fwd" title="Forward" aria-label="Forward" data-ic="arrow-right"></button>
+  <button class="tb-btn" id="b-reload" title="Reload" aria-label="Reload" data-ic="rotate-cw"></button>
+  <button class="tb-btn" id="b-home" title="New tab page" aria-label="New tab page" data-ic="house"></button>
+  <form id="addr-form" autocomplete="off">
+    <span class="addr-ic" id="addr-ic" data-ic="search"></span>
     <input class="addr" id="addr" type="text" placeholder="Search or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false">
   </form>
+  <button class="tb-btn" id="b-shield" title="Ad blocker" aria-label="Ad blocker" aria-haspopup="true" data-ic="shield"></button>
+  <div id="ext-icons" role="group" aria-label="Installed extensions"></div>
+  <button class="tb-btn" id="b-ext" title="Extensions" aria-label="Extensions" data-ic="puzzle"></button>
+  <button class="tb-btn" id="b-inject" title="JavaScript injector" aria-label="JavaScript injector">JS</button>
+  <button class="tb-btn" id="b-tools" title="GUST tools" aria-label="GUST tools" data-ic="ellipsis"></button>
+  <div class="eng" id="eng" role="group" aria-label="Proxy engine" title="Switch proxy engine (the current page reopens in the other one)">
+    <button type="button" data-eng="scramjet">Scramjet</button>
+    <button type="button" data-eng="ultraviolet">Ultraviolet</button>
+    <button type="button" data-eng="gust">GUST</button>
+  </div>
 </div>
+<div id="bmbar" role="toolbar" aria-label="Scripts"></div>
 <div class="bar" id="bar"></div>
-<div id="view" class="hidden">
-  <div id="ld" class="hidden"></div>
-  <iframe id="frame" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads" allow="fullscreen; autoplay"></iframe>
+<div id="inj-toast" role="status"></div>
+
+<div id="view">
+  <main id="home" class="show">
+    <div class="hero">
+      <div class="hero-bg"><div class="hex-grid"></div></div>
+      <div class="hero-content">
+        <h1 class="hero-title">The open web, right here.</h1>
+        <p class="hero-sub">Type an address or a search. Pages load through Scramjet, Ultraviolet or GUST (switch any time with the toggle in the toolbar), with nothing to install.</p>
+        <form class="search" id="home-form">
+          <input id="home-input" type="text" placeholder="Search or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn-cta" type="submit">Go</button>
+        </form>
+        <div class="chips">
+          <a class="btn-cta-secondary" data-go="https://en.wikipedia.org">Wikipedia</a>
+          <a class="btn-cta-secondary" data-go="https://html.duckduckgo.com/html/">DuckDuckGo</a>
+          <a class="btn-cta-secondary" data-go="https://news.ycombinator.com">Hacker News</a>
+          <a class="btn-cta-secondary" data-go="https://example.com">example.com</a>
+        </div>
+        <p class="hint">// needs a Wisp server, set it in Settings</p>
+      </div>
+    </div>
+  </main>
+  <div id="status"><div class="box"><h3 id="status-h">Starting the proxy…</h3><p id="status-p"></p></div></div>
 </div>
 
 <div id="settings" class="modal-overlay hidden">
   <div class="modal">
     <button class="modal-close" id="close-settings" data-ic="x"></button>
     <h2>Settings</h2>
-    <label class="field-label">Wisp server</label>
-    <input type="text" id="s-wisp" placeholder="wss://your-wisp-server/" spellcheck="false">
-    <p class="modal-note">The tunnel your requests travel through. A browser can't open arbitrary connections on its own, so this must point at a Wisp server you trust, ideally one you host yourself.</p>
+    <label class="field-label">Server</label>
+    <select id="s-server"></select>
+    <input type="text" id="s-wisp" placeholder="wss://your-wisp-server/" spellcheck="false" style="margin-top:8px">
+    <button class="btn-ghost" type="button" id="s-test" style="margin-top:8px">Test all servers</button>
+    <p class="modal-note" id="s-note">The tunnel your requests travel through. A browser can't open arbitrary connections on its own, so this must point at a server you trust. <b>Auto</b> picks the fastest Wisp server each session. Bare servers only work with Ultraviolet; Scramjet keeps using the last Wisp server.</p>
     <label class="field-label">Search engine</label>
     <select id="s-engine"></select>
     <button class="btn-primary" id="s-save">Save</button>
   </div>
 </div>
 
-<script>
+<div id="extdlg" class="modal-overlay hidden">
+  <div class="modal" role="dialog" aria-label="Extensions">
+    <button class="modal-close" id="ext-close" data-ic="x" aria-label="Close"></button>
+    <h2>Extensions</h2>
+    <p class="modal-note">For the Scramjet engine. Content scripts and blocking rules work; popups and settings pages open too, but background scripts don't run. An extension can read and change every page it matches, including what you type, so only add ones you trust.</p>
+    <div id="ext-list"></div>
+    <label class="field-label">From the Chrome Web Store</label>
+    <div class="ext-row"><input type="text" id="ext-url" placeholder="Store link or extension ID" spellcheck="false"><button class="btn-ghost" type="button" id="ext-store">Add</button></div>
+    <label class="field-label">From a file (.crx or .zip)</label>
+    <input type="file" id="ext-file" accept=".crx,.zip">
+    <p class="modal-note" id="ext-msg" role="status"></p>
+  </div>
+</div>
+
+<div id="injdlg" class="modal-overlay hidden">
+  <div class="modal" role="dialog" aria-label="JavaScript injector">
+    <button class="modal-close" id="inj-close" data-ic="x" aria-label="Close"></button>
+    <h2>JavaScript injector</h2>
+    <p class="modal-note">Click a script in the bar to run it on the open page, or right-click it to edit. Scripts are saved in this browser only. A script can read and change everything on the pages it matches, including passwords, so only paste code you understand.</p>
+    <label class="field-label" for="inj-pick">Script</label>
+    <select id="inj-pick"></select>
+    <label class="field-label" for="inj-name">Name</label>
+    <input type="text" id="inj-name" spellcheck="false">
+    <label class="field-label" for="inj-match">Run automatically on (optional, one per line)</label>
+    <textarea id="inj-match" rows="2" spellcheck="false" placeholder="Leave empty to run only when clicked&#10;example.com"></textarea>
+    <label class="field-label" for="inj-code">JavaScript</label>
+    <textarea id="inj-code" spellcheck="false" placeholder="document.body.style.background = 'pink';   (javascript: bookmarklets work too)"></textarea>
+    <div class="inj-row">
+      <select id="inj-at" style="width:auto" aria-label="When to run"><option value="end">After the page loads</option><option value="start">Before page scripts</option></select>
+      <label><input type="checkbox" id="inj-frames"> Iframes too</label>
+      <label><input type="checkbox" id="inj-on" checked> Auto-run on</label>
+    </div>
+    <div class="inj-row"><button class="btn-primary" type="button" id="inj-save">Save</button><button class="btn-ghost" type="button" id="inj-run">Save and run</button><button class="btn-ghost" type="button" id="inj-del">Delete</button></div>
+    <p class="modal-note" id="inj-msg" role="status"></p>
+  </div>
+</div>
+
+<div id="gmask"></div>
+<div class="gmenu" id="extpop" role="dialog"><iframe id="extframe" sandbox="allow-scripts allow-forms allow-modals"></iframe></div>
+<div class="gmenu" id="gmenu" role="menu"></div>
+<div class="gmenu" id="shield" role="dialog" aria-label="Ad blocker">
+  <h4 id="sh-status"></h4>
+  <span class="sub" id="sh-info"></span>
+  <button type="button" id="sh-toggle"></button>
+  <button type="button" id="sh-cookies" aria-pressed="true"></button>
+  <button type="button" id="sh-pause"></button>
+  <details>
+    <summary>My filters</summary>
+    <textarea id="sh-filters" spellcheck="false" placeholder="||ads.example.com^   blocks requests&#10;##.promo-box          hides elements"></textarea>
+    <button type="button" id="sh-save">Save filters</button>
+  </details>
+</div>
+<!-- Scramjet core + controller (served from /scramjet and /controller; the service worker is /sw.js) -->
+<script src="/scramjet/scramjet.js"></script>
+<script src="/controller/controller.api.js"></script>
+<!-- ad blocking for the Scramjet engine -->
+<script src="/js/seal-filters.js"></script>
+<script src="/js/seal-adblock.js"></script>
+<!-- extensions for the Scramjet engine -->
+<script src="/js/seal-ext.js"></script>
+<!-- your own scripts for the Scramjet engine -->
+<script src="/js/seal-inject.js"></script>
+<!-- Ultraviolet (config + bundle are shared with /uv-sw.js, the service worker, scope /~/uv/) -->
+<script src="/uv/uv.bundle.js"></script>
+<script src="/uv/uv.config.js"></script>
+<script type="module">
+import { LibcurlClient } from '/libcurl/index.mjs';
+import { BareMuxConnection } from '/baremux/index.mjs';
+
 /* ═══ Icons (Lucide paths) ═══ */
 const IC={
- 'hexagon':'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
  'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
  'arrow-right':'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
  'rotate-cw':'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
  'house':'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
- 'x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
+ 'x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ 'plus':'<path d="M5 12h14"/><path d="M12 5v14"/>',
+ 'search':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ 'lock':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ 'globe':'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+ 'ellipsis':'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+ 'loader':'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+ 'puzzle':'<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>',
+ 'shield':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
 };
-document.querySelectorAll('[data-ic]').forEach(e=>{
-  const s=e.classList.contains('logo-mark')?20:16;
-  e.innerHTML=`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[e.dataset.ic]}</svg>`;
-});
+const svg=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+const icon=e=>{e.innerHTML=svg(e.dataset.ic,16)};
+document.querySelectorAll('[data-ic]').forEach(icon);
 
-/* ═══ Runtime injected into every proxied document ═══
-   Runs INSIDE the sandboxed iframe (no same-origin access to Seal) and talks to the host only
-   through postMessage, so it works from https, file:// and sandboxed previews alike. */
-function runtime(BASE){
-  const P=window.parent, SK=/^\s*(data:|blob:|javascript:|about:|mailto:|tel:|#)/i;
-  const abs=u=>{try{return new URL(u,BASE).href}catch(e){return String(u)}};
-
-  // ── RPC to host
-  let nid=0; const pend=new Map();
-  addEventListener('message',e=>{
-    const m=e.data; if(e.source!==P||!m||!m.__pxr) return;
-    const f=pend.get(m.id); if(!f) return; pend.delete(m.id);
-    m.err?f.rej(new Error(m.err)):f.res(m.res);
-  });
-  const rpc=(op,a,tr)=>new Promise((res,rej)=>{const id=++nid; pend.set(id,{res,rej}); P.postMessage({__pxq:1,id,op,a},'*',tr||[])});
-  const ser=async(i={})=>{
-    const hs=new Headers(i.headers||{}), o={method:i.method||'GET'}, tr=[];
-    if(i.body!=null){
-      const rr=new Response(i.body), ct=rr.headers.get('content-type');
-      if(ct&&!hs.has('content-type')) hs.set('content-type',ct);
-      o.body=await rr.arrayBuffer(); tr.push(o.body);
-    }
-    o.headers=[...hs]; return [o,tr];
-  };
-  const pfetch=async(u,init)=>{
-    const [o,tr]=await ser(init), r=await rpc('fetch',{u,o},tr);
-    const resp=new Response([101,204,205,304].includes(r.status)?null:r.body,{status:r.status,statusText:r.statusText,headers:r.headers});
-    Object.defineProperty(resp,'url',{value:r.url}); return resp;
-  };
-  const go=async(u,i)=>{const [o,tr]=i?await ser(i):[undefined,[]]; rpc('go',{u,o},tr).catch(()=>{})};
-  P.postMessage({__pxq:1,op:'ready'},'*');
-
-  // ── Storage and cookies: the sandbox has an opaque origin, so give pages in-memory versions
-  const mem=()=>{const m=new Map(); return {getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}};
-  ['localStorage','sessionStorage'].forEach(k=>{try{Object.defineProperty(window,k,{value:mem(),configurable:true})}catch(e){}});
-  const ck={};
-  try{Object.defineProperty(document,'cookie',{configurable:true,
-    get:()=>Object.entries(ck).map(([k,v])=>k+'='+v).join('; '),
-    set:s=>{const kv=String(s).split(';')[0], i=kv.indexOf('='); if(i>0) ck[kv.slice(0,i).trim()]=kv.slice(i+1)}})}catch(e){}
-
-  // ── fetch
-  const _fetch=window.fetch;
-  window.fetch=async(i,init={})=>{
-    const rq=i instanceof Request?i:null, raw=rq?rq.url:String(i);
-    if(SK.test(raw)) return _fetch(i,init);
-    const o={method:rq?rq.method:'GET',headers:rq?rq.headers:undefined,...init};
-    if(rq&&!/^(GET|HEAD)$/.test(o.method)&&init.body===undefined) o.body=await rq.clone().arrayBuffer();
-    return pfetch(abs(raw),o);
-  };
-
-  // ── XMLHttpRequest, emulated on top of the host's fetch
-  const X=XMLHttpRequest.prototype,_open=X.open,_send=X.send,_hdr=X.setRequestHeader;
-  X.open=function(m,u,...a){this._p={m,raw:String(u),u:abs(u),h:{}}; if(SK.test(this._p.raw)) return _open.call(this,m,u,...a)};
-  X.setRequestHeader=function(k,v){if(this._p&&!SK.test(this._p.raw)) this._p.h[k]=v; else _hdr.call(this,k,v)};
-  X.send=function(body){
-    const p=this._p; if(!p||SK.test(p.raw)) return _send.call(this,body);
-    const x=this, def=(k,v)=>Object.defineProperty(x,k,{value:v,configurable:true}), fire=t=>x.dispatchEvent(new ProgressEvent(t));
-    def('readyState',1); fire('readystatechange');
-    pfetch(p.u,{method:p.m,headers:p.h,body}).then(async r=>{
-      const rt=x.responseType; let resp,text='';
-      if(rt==='arraybuffer') resp=await r.arrayBuffer();
-      else if(rt==='blob') resp=await r.blob();
-      else {resp=text=await r.text(); if(rt==='json'){try{resp=JSON.parse(text)}catch(e){resp=null}}}
-      def('status',r.status); def('statusText',r.statusText||''); def('responseURL',r.url||p.u); def('response',resp);
-      if(!rt||rt==='text') def('responseText',text);
-      x.getResponseHeader=k=>r.headers.get(k);
-      x.getAllResponseHeaders=()=>[...r.headers].map(([k,v])=>k+': '+v).join('\r\n');
-      def('readyState',4); ['readystatechange','load','loadend'].forEach(fire);
-    }).catch(()=>{def('readyState',4); def('status',0); ['readystatechange','error','loadend'].forEach(fire)});
-  };
-
-  // ── Dynamic src/href assignments are fetched through the host and swapped for data: URLs
-  const via=(C,prop,fn)=>{
-    const d=Object.getOwnPropertyDescriptor(C.prototype,prop); if(!d||!d.set) return;
-    Object.defineProperty(C.prototype,prop,{configurable:true,
-      get(){return this.getAttribute('data-p'+prop)||d.get.call(this)},
-      set(v){v=String(v); if(!v||SK.test(v)) return d.set.call(this,v);
-        const u=abs(v); this.setAttribute('data-p'+prop,u);
-        fn(u,this).then(b=>d.set.call(this,b),()=>this.dispatchEvent(new Event('error')));}});
-  };
-  const B=u=>rpc('blob',{u});
-  via(HTMLImageElement,'src',B); via(HTMLMediaElement,'src',B); via(HTMLSourceElement,'src',B); via(HTMLScriptElement,'src',B);
-  via(HTMLLinkElement,'href',(u,el)=>/stylesheet/i.test(el.rel)?rpc('css',{u}):Promise.reject());
-  const _sa=Element.prototype.setAttribute;
-  Element.prototype.setAttribute=function(n,v){
-    if((n==='src'||(n==='href'&&this instanceof HTMLLinkElement))&&n in this){this[n]=v;return}
-    return _sa.call(this,n,v);
-  };
-
-  // ── Elements pre-processed by the host carry data-psrc / data-pposter; load them lazily
-  const fix=e=>{
-    if(e.__p) return; e.__p=1;
-    const u=e.getAttribute('data-psrc');
-    if(u) B(u).then(b=>{
-      const par=e.parentNode;
-      if(e.tagName==='SOURCE'&&par&&par.tagName==='PICTURE') e.srcset=b; else e.src=b;
-      if(e.tagName==='SOURCE'&&par&&par.load) par.load();
-    }).catch(()=>{});
-    const q=e.getAttribute('data-pposter'); if(q) B(q).then(b=>{e.poster=b}).catch(()=>{});
-  };
-  const SEL='[data-psrc],[data-pposter]';
-  const scan=n=>{if(n.matches&&n.matches(SEL)) fix(n); n.querySelectorAll&&n.querySelectorAll(SEL).forEach(fix)};
-  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>n.nodeType===1&&scan(n)))).observe(document,{childList:true,subtree:true});
-
-  // ── Links, forms, window.open, script-driven navigation
-  document.addEventListener('click',e=>{
-    const a=e.target.closest&&e.target.closest('a[href],area[href]');
-    if(!a||e.defaultPrevented||e.button) return;
-    const h=a.getAttribute('href'); if(SK.test(h)) return;
-    e.preventDefault(); go(abs(h));
-  },true);
-  document.addEventListener('submit',e=>{
-    const f=e.target; if(e.defaultPrevented) return;
-    const act=f.getAttribute('action')||BASE; if(SK.test(act)) return;
-    e.preventDefault();
-    const m=((e.submitter&&e.submitter.formMethod)||f.method||'get').toUpperCase(), u=new URL(abs(act)), fd=new FormData(f,e.submitter);
-    if(m==='POST') return go(u.href,{method:'POST',body:/multipart/.test(f.enctype)?fd:new URLSearchParams(fd)});
-    u.search=new URLSearchParams(fd).toString(); go(u.href);
-  },true);
-  window.open=u=>{if(u&&!SK.test(u)) go(abs(u)); return null};
-  if(window.navigation) navigation.addEventListener('navigate',e=>{
-    const u=e.destination.url;
-    if(e.destination.sameDocument||!e.cancelable||e.downloadRequest!==null||/^(blob:|about:|data:|javascript:)/i.test(u)) return;
-    e.preventDefault(); go(u);
-  });
-  ['pushState','replaceState'].forEach(k=>{const o=history[k]; history[k]=function(s,t){try{return o.call(this,s,t)}catch(e){}}});
-
-  addEventListener('DOMContentLoaded',()=>{
-    rpc('meta',{title:document.title}).catch(()=>{});
-    const a=document.querySelector('[autofocus]'); if(a) try{a.focus()}catch(e){}
-  });
-}
-
-/* ═══ Host: config ═══ */
+/* ═══ Config ═══ */
 const $=s=>document.querySelector(s);
 const store={get:(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const LIB='https://cdn.jsdelivr.net/npm/libcurl.js@0.7.5/libcurl_full.js';
 const ENGINES={'DuckDuckGo':'https://html.duckduckgo.com/html/?q=%s','Brave':'https://search.brave.com/search?q=%s','Bing':'https://www.bing.com/search?q=%s'};
-let wisp=store.get('seal.wisp','wss://wisp.mercurywork.shop/'), engine=store.get('seal.engine','DuckDuckGo');
+// Served by dev-server.mjs on this machine? Then its own /wisp/ is the default tunnel; otherwise the public one.
+const LOCAL=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const DEFAULT_WISP=LOCAL?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/wisp/':'wss://wisp.mercurywork.shop/';
+/* ═══ Servers: public Wisp (Scramjet + Ultraviolet) and Bare (Ultraviolet only) tunnels ═══ */
+const WISP_SERVERS=['wss://wisp.freewisp.org/','wss://definitelyscience.com/wisp/','wss://mages.io/wisp/','wss://wisp.terbiumon.top/wisp/','wss://lichology.com/wisp/','wss://english.algebra.teacher.vocabulary.homework.forwardersoft.com/wisp/','wss://motor-cycle-part.org/wisp/','wss://nebulaproxy.io/wisp/','wss://anura.pro/','wss://invisiproxy.com/wisp/'];
+const BARE_SERVERS=['https://definitelyscience.com/bare/','https://mages.io/bare/','https://lichology.com/bare/'];
+const hostOf=u=>{try{return new URL(u).host+(new URL(u).pathname.replace(/\/$/,''))}catch(e){return u}};
+let wisp=store.get('seal.wisp',DEFAULT_WISP), server=store.get('seal.server','custom'), engine=store.get('seal.engine','DuckDuckGo');
+let bare='';   // set when a Bare server is the active one (Ultraviolet only)
+// which proxy engine this page uses for new navigations: 'scramjet' or 'ultraviolet' (GUST is its own page)
+let proxyEng=store.get('seal.proxyEngine','scramjet')==='ultraviolet'?'ultraviolet':'scramjet';
 
-/* ═══ Host: transport (libcurl.js over Wisp) ═══ */
-const BOOT_MS=30000, LOAD_MS=75000;   // tunnel start-up limit / whole-navigation limit
-let booting;
-function boot(){
-  if(!booting){
-    const start=new Promise((res,rej)=>{
-      const s=document.createElement('script'); s.src=LIB;
-      s.onload=async()=>{try{await libcurl.load_wasm(); libcurl.set_websocket(wisp); res()}catch(e){rej(e)}};
-      s.onerror=()=>rej(new Error('Could not load libcurl.js'));
-      document.head.appendChild(s);
+// time to reach a server in ms, or null if it fails/times out
+function probe(url,ms=5000){
+  return new Promise(res=>{
+    const t0=performance.now(); let done=false;
+    const end=v=>{ if(done) return; done=true; clearTimeout(tm); try{ws&&ws.close()}catch(e){} res(v); };
+    const tm=setTimeout(()=>end(null),ms); let ws=null;
+    if(/^wss?:/i.test(url)){ try{ ws=new WebSocket(url); ws.onopen=()=>end(Math.round(performance.now()-t0)); ws.onerror=()=>end(null); }catch(e){ end(null) } }
+    else fetch(url,{cache:'no-store'}).then(r=>end(r.ok||r.status<500?Math.round(performance.now()-t0):null),()=>end(null));
+  });
+}
+// the first Wisp server to answer wins (remembered for this tab session)
+async function pickFastest(){
+  try{ const c=sessionStorage.getItem('seal.autoWisp'); if(c&&WISP_SERVERS.includes(c)) return c; }catch(e){}
+  const win=await new Promise(res=>{ let n=WISP_SERVERS.length; WISP_SERVERS.forEach(u=>probe(u,4000).then(v=>{ if(v!=null) res(u); else if(--n===0) res(null); })); });
+  if(win){ try{ sessionStorage.setItem('seal.autoWisp',win) }catch(e){} }
+  return win;
+}
+// settle which tunnel is in use: sets `wisp` (Scramjet, and Ultraviolet unless a Bare server is chosen) and `bare`
+async function resolveServer(){
+  bare='';
+  if(server==='auto'){ const u=await pickFastest(); if(u) wisp=u; }
+  else if(BARE_SERVERS.includes(server)) bare=server;
+  else if(WISP_SERVERS.includes(server)) wisp=server;
+  else wisp=store.get('seal.wisp',DEFAULT_WISP);
+}
+const uvTransport=()=>bare?['/baremod/index.mjs',[bare]]:['/libcurl-bare/index.mjs',[{wisp}]];
+
+/* ═══ Scramjet bootstrap ═══ */
+const view=$('#view'), statusEl=$('#status');
+const showStatus=(h,p,err)=>{ $('#status-h').textContent=h; $('#status-p').innerHTML=p||''; statusEl.classList.add('show'); };
+const hideStatus=()=>statusEl.classList.remove('show');
+
+let controller=null, controllerReady=null;
+function startScramjet(){
+  if(controllerReady) return controllerReady;
+  controllerReady=(async()=>{
+    if(!('serviceWorker' in navigator)) throw new Error('This browser has no service worker support, or the page is not served over https (or localhost). [secure='+window.isSecureContext+', framed='+(window!==window.top)+', page='+location.href+']');
+    if(typeof $scramjetController==='undefined') throw new Error('The Scramjet files did not load (/scramjet/scramjet.js, /controller/controller.api.js).');
+    const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+    await navigator.serviceWorker.ready;
+    const sw=reg.active||(await navigator.serviceWorker.getRegistration('/'))?.active;
+    if(!sw) throw new Error('The service worker did not activate. Reload the page and try again.');
+    await resolveServer();
+    const transport=new LibcurlClient({wisp});
+    controller=new $scramjetController.Controller({serviceworker:sw,transport});
+    await controller.wait();
+    return controller;
+  })();
+  controllerReady.catch(()=>{controllerReady=null});
+  return controllerReady;
+}
+
+/* ═══ Ultraviolet bootstrap: its own service worker (scope /~/uv/) + a bare-mux transport (libcurl over Wisp) ═══ */
+let bareMux=null, uvReady=null;
+function startUV(){
+  if(uvReady) return uvReady;
+  uvReady=(async()=>{
+    if(!('serviceWorker' in navigator)) throw new Error('This browser has no service worker support, or the page is not served over https (or localhost). [secure='+window.isSecureContext+', framed='+(window!==window.top)+', page='+location.href+']');
+    if(typeof Ultraviolet==='undefined'||!self.__uv$config) throw new Error('The Ultraviolet files did not load (/uv/uv.bundle.js, /uv/uv.config.js).');
+    const reg=await navigator.serviceWorker.register('/uv-sw.js',{scope:self.__uv$config.prefix});
+    // wait for THIS worker to be active (navigator.serviceWorker.ready would report the page's own, the Scramjet one)
+    const w=reg.installing||reg.waiting||reg.active;
+    if(w&&w.state!=='activated') await new Promise((ok,no)=>{
+      const f=()=>{ if(w.state==='activated') ok(); else if(w.state==='redundant') no(new Error('The Ultraviolet service worker failed to install. Reload the page and try again.')); };
+      w.addEventListener('statechange',f); f();
     });
-    let t; const late=new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error('The tunnel library did not start within '+BOOT_MS/1000+'s (libcurl.js or its .wasm could not be downloaded)')),BOOT_MS)});
-    booting=Promise.race([start,late]).finally(()=>clearTimeout(t));
-    booting.catch(()=>{booting=null});
-  }
-  return booting;
+    await resolveServer();
+    bareMux=new BareMuxConnection('/baremux/worker.js');
+    await bareMux.setTransport(...uvTransport());
+    return true;
+  })();
+  uvReady.catch(()=>{uvReady=null});
+  return uvReady;
 }
-async function net(url,init,ms=25000){
-  await boot(); let t;
-  const to=new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error('Timed out loading '+url)),ms)});
-  try{return await Promise.race([libcurl.fetch(url,{redirect:'follow',...init}),to])}finally{clearTimeout(t)}
-}
-// Top-level navigations get one automatic retry (GET only, so a form POST is never sent twice)
-const netRetry=async(u,i)=>{
-  if(i&&i.body) return net(u,i);
-  try{return await net(u,i,15000)}catch(e){return net(u,i,25000)}
-};
+const startEngine=e=>e==='ultraviolet'?startUV():startScramjet();
 
-/* ═══ Host: rewriting ═══ */
-const SK=/^\s*(data:|blob:|javascript:|about:|mailto:|tel:|#)/i;
-const abs=(u,b)=>{try{return new URL(u,b).href}catch(e){return u}};
-const cache=new Map();
-const memo=(k,f)=>{let p=cache.get(k); if(!p){p=f(); cache.set(k,p); p.catch(()=>cache.delete(k))} return p};
-const toData=b=>new Promise((res,rej)=>{const f=new FileReader(); f.onload=()=>res(f.result); f.onerror=()=>rej(f.error); f.readAsDataURL(b)});
-const MIME={svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',ico:'image/x-icon',woff2:'font/woff2',woff:'font/woff',ttf:'font/ttf',js:'text/javascript',mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg'};
-let active=0; const waiting=[];   // at most 6 subresources in flight through the tunnel
-const limit=async f=>{
-  if(active>=6) await new Promise(r=>waiting.push(r)); else active++;
-  try{return await f()}finally{const n=waiting.shift(); if(n) n(); else active--}
-};
-const getText=u=>limit(async()=>{
-  let err;
-  for(let i=0;i<2;i++){   // one retry: a shared tunnel drops/stalls requests now and then
-    try{
-      const r=await net(u,{},20000);
-      if(r.status>=400) throw new Error('HTTP '+r.status);   // never inline a 404/429 page as JS or CSS
-      return {t:await r.text(),url:r.url||u};
-    }catch(e){err=e}
-  }
-  throw err;
-});
-const fetchBlob=async u=>{
-  const r=await net(u,{headers:{Referer:new URL(u).origin+'/',Accept:'image/avif,image/webp,image/*,*/*;q=0.8'}});
-  if(r.status>=400) throw new Error('HTTP '+r.status);
-  let b=await r.blob();
-  if(!b.type||b.type==='application/octet-stream'){
-    const t=MIME[(new URL(u).pathname.split('.').pop()||'').toLowerCase()]; if(t) b=new Blob([b],{type:t});
-  }
-  return toData(b);   // data: URLs load inside the sandboxed frame regardless of origin
-};
-const blobOf=u=>memo('b'+u,()=>limit(async()=>{
-  try{return await fetchBlob(u)}catch(e){
-    try{return await fetchBlob(u)}catch(e2){console.warn('[seal] failed to load',u,e2); throw e2}
-  }
-}));
-const cssOf=u=>memo('c'+u,async()=>{const r=await net(u); return toData(new Blob([await rewriteCSS(await r.text(),r.url||u)],{type:'text/css'}))});
+/* ═══ Tabs ═══ */
+const tabsEl=$('#tabs'), newTabBtn=$('#new-tab'), addr=$('#addr'), bar=$('#bar'), home=$('#home');
+let tabs=[], cur=null, nextId=1;
 
-async function rewriteCSS(t,base,depth=0){
-  const re=/@import\s+(?:url\(\s*)?(['"]?)([^'")\s;]+)\1\s*\)?[^;]*;|url\(\s*(['"]?)(?!data:|blob:|#)([^'")]+?)\3\s*\)/gi, jobs=[];
-  t.replace(re,(m,q,imp,q2,u)=>{jobs.push([m,imp,u]); return m});
-  const map=new Map(await Promise.all(jobs.map(async([m,imp,u])=>{
-    try{
-      if(imp){ if(depth>3) return [m,'']; const a=abs(imp,base), r=await net(a); return [m,await rewriteCSS(await r.text(),r.url||a,depth+1)]; }
-      return [m,`url("${await blobOf(abs(u,base))}")`];
-    }catch(e){return [m,imp?'':m]}
-  })));
-  return t.replace(re,m=>map.has(m)?map.get(m):m);
+function normalize(input){
+  let s=(input||'').trim(); if(!s) return '';
+  if(/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
+  if(/^(about|data|blob|javascript):/i.test(s)) return '';   // javascript: is run by the address bar handler
+  if(!/\s/.test(s) && (/^localhost(:\d+)?(\/|$)/i.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?([\/?#].*)?$/.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?([\/?#].*)?$/.test(s))) return 'https://'+s;
+  return ENGINES[engine].replace('%s',encodeURIComponent(s));
 }
 
-/* ═══ ES modules ═══
-   A <script type=module> can't simply be inlined: its import statements need a URL to resolve against
-   and the frame is srcdoc/opaque-origin. So every module in the graph is fetched through the tunnel,
-   its specifiers are rewritten to absolute URLs, and an import map points each URL at a data: copy. */
-let onStage=()=>{};   // set by load(): shows what the page build is waiting on
-const MODCAP=40;   // max modules pulled per page
-const resolveSpec=(sp,from,pm)=>{
-  if(/^(\.{0,2}\/|https?:)/i.test(sp)) return abs(sp,from);
-  if(pm[sp]) return pm[sp];
-  for(const k in pm) if(k.endsWith('/')&&sp.startsWith(k)) return pm[k]+sp.slice(k.length);
-  return null;
-};
-function modRewrite(src,from,pm,deps){
-  const fix=sp=>{const u=resolveSpec(sp,from,pm); if(!u) return sp; deps.add(u); return u};
-  return src
-    .replace(/\b(from\s*)(["'])([^"'\n]+)\2/g,(m,a,q,sp)=>a+q+fix(sp)+q)
-    .replace(/\bimport\s*(["'])([^"'\n]+)\1/g,(m,q,sp)=>'import '+q+fix(sp)+q)
-    .replace(/\bimport\s*\(\s*(["'])([^"'\n]+)\1\s*\)/g,(m,q,sp)=>'import('+q+fix(sp)+q+')');
-}
-async function modGraph(entries,pm){
-  const out=new Map(), seen=new Set(entries), queue=[...entries];
-  while(queue.length&&out.size<MODCAP){
-    await Promise.all(queue.splice(0,6).map(async u=>{
-      try{
-        const {t,url}=await getText(u), deps=new Set();
-        out.set(u,modRewrite(t,url,pm,deps));
-        deps.forEach(x=>{if(!seen.has(x)){seen.add(x); queue.push(x)}});
-      }catch(e){console.warn('[seal] module failed',u,e)}
-    }));
-  }
-  const map={};
-  for(const [u,src] of out) map[u]=await toData(new Blob([src],{type:'text/javascript'}));
-  return map;
-}
-
-async function buildDoc(html,url){
-  const d=new DOMParser().parseFromString(html,'text/html'); let base=url;
-  const be=d.querySelector('base[href]'); if(be) base=abs(be.getAttribute('href'),url);
-  d.querySelectorAll('base,meta[http-equiv]').forEach(e=>e.remove());
-  d.querySelectorAll('[integrity],[crossorigin],[nonce]').forEach(e=>['integrity','crossorigin','nonce'].forEach(a=>e.removeAttribute(a)));
-  const jobs=[], pending=new Set();
-  const track=(e,p)=>{pending.add(e); jobs.push(p.catch(()=>e.remove()).finally(()=>pending.delete(e)))};
-
-  d.querySelectorAll('a[href],area[href],form[action],iframe[src]').forEach(e=>{
-    const a=e.hasAttribute('href')?'href':e.hasAttribute('action')?'action':'src', v=e.getAttribute(a);
-    if(!SK.test(v)) e.setAttribute(a,abs(v,base));
-  });
-
-  // The page's own import map: fold it into specifier resolution, then drop it (ours replaces it)
-  const pm={};
-  d.querySelectorAll('script[type=importmap]').forEach(e=>{
-    try{const j=JSON.parse(e.textContent).imports||{}; for(const k in j) pm[k]=abs(j[k],base)}catch(_){}
-    e.remove();
-  });
-
-  // Scripts. Classic ones are inlined; module ones go through the module graph.
-  const isMod=e=>(e.getAttribute('type')||'').toLowerCase()==='module';
-  const sc=[...d.querySelectorAll('script[src]')].map(e=>({e,u:abs(e.getAttribute('src'),base),mod:isMod(e)}));
-  const entries=new Set(sc.filter(x=>x.mod).map(x=>x.u));
-  d.querySelectorAll('script[type=module]:not([src])').forEach(e=>{
-    const deps=new Set(); e.textContent=modRewrite(e.textContent,base,pm,deps).replace(/<\/script/gi,'<\\/script'); deps.forEach(x=>entries.add(x));
-  });
-  const classic=new Map(); let modMap=null;
-  sc.filter(x=>!x.mod).forEach(x=>jobs.push(getText(x.u).then(({t})=>{classic.set(x.e,t)}).catch(()=>{})));
-  if(entries.size) jobs.push(modGraph([...entries],pm).then(m=>{modMap=m}).catch(()=>{}));
-
-  d.querySelectorAll('link[href]').forEach(e=>{
-    const rel=(e.getAttribute('rel')||'').toLowerCase(), u=abs(e.getAttribute('href'),base);
-    if(rel.includes('stylesheet')){
-      if((e.getAttribute('media')||'').toLowerCase()==='print') return e.remove();
-      track(e,getText(u).then(async({t,url})=>{
-        const s=d.createElement('style'); if(e.media) s.media=e.media;
-        s.textContent=await rewriteCSS(t,url); e.replaceWith(s);
-      }));
-    }
-    else if(/icon|preload|prefetch|modulepreload|manifest|preconnect/.test(rel)) e.remove();
-  });
-  d.querySelectorAll('style').forEach(e=>jobs.push(rewriteCSS(e.textContent,base).then(t=>{e.textContent=t}).catch(()=>{})));
-
-  // Images and media: stash the real URL, the runtime loads it through the tunnel
-  d.querySelectorAll('[src]:not(script):not(iframe),[srcset],[poster],img[data-src],img[data-lazy-src],img[data-original]').forEach(e=>{
-    let u=e.getAttribute('data-src')||e.getAttribute('data-lazy-src')||e.getAttribute('data-original')||e.getAttribute('src')||''; const ss=e.getAttribute('srcset');
-    if(ss){ if(!u||SK.test(u)) u=ss.split(',')[0].trim().split(/\s+/)[0]; e.removeAttribute('srcset'); }
-    e.removeAttribute('loading');
-    if(u){ e.removeAttribute('src'); if(SK.test(u)) e.setAttribute('src',u); else e.setAttribute('data-psrc',abs(u,base)); }
-    const p=e.getAttribute('poster'); if(p&&!SK.test(p)){e.removeAttribute('poster'); e.setAttribute('data-pposter',abs(p,base));}
-  });
-  d.querySelectorAll('[style*="url("]').forEach(e=>e.setAttribute('style',e.getAttribute('style').replace(/url\(\s*(['"]?)(?!data:|blob:|#)([^'")]+)\1\s*\)/gi,(m,q,u)=>`url("${abs(u,base)}")`)));
-
-  let done=0; const total=jobs.length; jobs.forEach(j=>j.then(()=>onStage('loading resources '+(++done)+'/'+total)));
-  // Wait for subresources, but never forever: whatever is still outstanding at the deadline is dropped
-  let timer; await Promise.race([Promise.all(jobs),new Promise(r=>{timer=setTimeout(r,35000)})]); clearTimeout(timer);
-  pending.forEach(e=>e.remove());
-
-  // Now that everything is in, put scripts back in DOCUMENT order (downloads finish in any order)
-  sc.forEach(({e,u,mod})=>{
-    if(mod){
-      if(!modMap||!modMap[u]) return e.remove();
-      e.removeAttribute('src'); e.removeAttribute('defer'); e.removeAttribute('async');
-      e.textContent='import '+JSON.stringify(u)+';';   // resolved through the import map below
-      return;
-    }
-    if(!classic.has(e)) return e.remove();
-    const later=e.hasAttribute('defer');
-    e.removeAttribute('src'); e.removeAttribute('defer'); e.removeAttribute('async');
-    e.textContent=classic.get(e).replace(/<\/script/gi,'<\\/script');
-    if(later) d.body.append(e);
-  });
-  if(modMap&&Object.keys(modMap).length){
-    const im=d.createElement('script'); im.type='importmap'; im.textContent=JSON.stringify({imports:modMap});
-    d.head.prepend(im);
-  }
-
-  const rt=d.createElement('script');
-  rt.textContent=`(${runtime})(${JSON.stringify(base)})`.replace(/<\/script/gi,'<\\/script');
-  d.head.prepend(rt);
-  return '<!doctype html>'+d.documentElement.outerHTML;
-}
-
-async function render(r,u){
-  const type=(r.headers.get('content-type')||'').toLowerCase();
-  if(!type||type.includes('html')) return {html:await buildDoc(await r.text(),r.url||u),page:true};
-  return {src:await toData(await r.blob())};   // images, PDFs, plain text, etc. render natively
-}
-
-/* ═══ Host: browser chrome ═══ */
-const frame=$('#frame'), addr=$('#addr'), bar=$('#bar'), ld=$('#ld');
-let hist=[],hi=-1,token=0,expect=false,ready=false;
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=v=>{
-  v=v.trim(); if(!v) return '';
-  if(/^https?:\/\//i.test(v)) return v;
-  if(!/\s/.test(v)&&/^[\w-]+(\.[\w-]+)+(:\d+)?([\/?#].*)?$/.test(v)) return 'https://'+v;
-  return ENGINES[engine].replace('%s',encodeURIComponent(v));
-};
-const show=b=>{
-  $('#home').classList.toggle('hidden',b); $('#tb').classList.toggle('hidden',!b); $('#view').classList.toggle('hidden',!b);
-  document.body.style.overflow=b?'hidden':'';
-};
-// Pages are shown via srcdoc, so the frame never needs same-origin access to Seal
-let ldT;
-const swap=o=>{
-  expect=!!o.page; ready=false;
-  clearTimeout(ldT); ldT=setTimeout(()=>ld.classList.add('hidden'),4000);   // don't rely on the iframe load event alone
-  if(o.html!=null){frame.removeAttribute('src'); frame.srcdoc=o.html}
-  else{frame.removeAttribute('srcdoc'); frame.src=o.src}
-};
-const sync=()=>{$('#b-back').disabled=hi<=0; $('#b-fwd').disabled=hi>=hist.length-1};
-const progress=on=>{
-  if(on){bar.style.transition='none';bar.style.width='0';bar.style.opacity='1';void bar.offsetWidth;bar.style.transition='';bar.style.width='72%'}
-  else{bar.style.width='100%';setTimeout(()=>{bar.style.opacity='0';setTimeout(()=>bar.style.width='0',300)},250)}
-};
-const errorDoc=(u,e)=>`<!doctype html><meta charset=utf-8><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0a0a0b;color:#fafafa;font:15px Inter,system-ui,sans-serif"><div style="max-width:460px;padding:32px;text-align:center"><h2 style="margin:0 0 12px;font-weight:600;letter-spacing:-.03em">Couldn’t load this page</h2><p style="color:#a1a1aa;line-height:1.6;word-break:break-all;margin:0 0 14px">${esc(u)}</p><p style="color:#71717a;font:12.5px ui-monospace,monospace;margin:0 0 14px">${esc((e&&e.message)||e)}</p><p style="color:#a1a1aa;font-size:13px;margin:0">If every site fails, check the Wisp server in Settings.</p></div>`;
-
-// If a page loads but its runtime never checks in, it escaped or broke: replace it with an error
-frame.addEventListener('load',()=>{
-  ld.classList.add('hidden'); try{frame.focus()}catch(e){}
-  const t=token;
-  if(expect) setTimeout(()=>{ if(expect&&!ready&&t===token) swap({html:errorDoc(addr.value,new Error('The page left the proxy or failed to start, so it was blocked.'))}) },2500);
-});
-
-async function load(input,push=true,init){
-  const url=norm(input); if(!url) return;
-  const me=++token; show(true); addr.value=url; progress(true);
-  const host=(()=>{try{return new URL(url).hostname}catch(e){return url}})();
-  let stage='starting';
-  onStage=m=>{ if(me===token){stage=m; ld.textContent='Loading '+host+' · '+m} };
-  onStage('starting tunnel…'); ld.classList.remove('hidden');
-  // Whole-navigation watchdog: if anything stalls, say where instead of spinning forever
-  const dog=setTimeout(()=>{ if(me!==token) return; token++; swap({html:errorDoc(url,new Error('Timed out after '+LOAD_MS/1000+'s while '+stage))}); progress(false); sync(); },LOAD_MS);
-  if(cache.size>300) cache.clear();
+// The proxied frame lives on our origin at /~/sj/<encoded url>; turn that back into the real address.
+function realUrl(tab){
+  if(tab.eng==='ultraviolet') return realUrlUV(tab);
   try{
-    await boot(); onStage('fetching page…');
-    const r=await netRetry(url,init), final=r.url||url;
-    onStage('building page…');
-    const out=await render(r,final);
-    if(me!==token) return;
-    swap(out); addr.value=final; document.title=new URL(final).hostname+' · Severe';
-    if(push){hist=hist.slice(0,hi+1); hist.push(final); hi=hist.length-1}
-  }catch(e){ if(me===token) swap({html:errorDoc(url,e)}); }
-  finally{ clearTimeout(dog) }
-  if(me===token){progress(false); sync()}
+    const w=tab.el.contentWindow, pre=tab.frame&&tab.frame.prefix; if(!w||!pre) return tab.url;
+    const loc=w.location; if(loc.origin!==location.origin||!loc.pathname.startsWith(pre)) return tab.url;
+    const u=new URL(controller.config.codec.decode(loc.pathname.slice(pre.length)+loc.search+loc.hash));
+    // Scramjet tags requests with its own bookkeeping params; they are not part of the page's address
+    ['$io','$fs','$csr','$fakedataurl'].forEach(k=>u.searchParams.delete(k));
+    return u.href;
+  }catch(e){return tab.url}
 }
-const step=d=>{const i=hi+d; if(i>=0&&i<hist.length){hi=i; load(hist[i],false)}};
 
-// Bridge: the sandboxed page asks the host to fetch things through the tunnel
-addEventListener('message',async e=>{
-  const m=e.data; if(e.source!==frame.contentWindow||!m||!m.__pxq) return;
-  const {id,op,a}=m, reply=(res,err,tr)=>{if(id) e.source.postMessage({__pxr:1,id,res,err},'*',tr||[])};
-  const init=o=>o&&{method:o.method,headers:Object.fromEntries(o.headers),body:o.body};
+// Ultraviolet frames live at /~/uv/<xor-encoded url>
+function realUrlUV(tab){
   try{
-    if(op==='ready') ready=true;
-    else if(op==='meta'){ if(a.title) document.title=a.title+' · Severe'; reply(1); }
-    else if(op==='go'){ load(a.u,true,init(a.o)); reply(1); }
-    else if(op==='blob') reply(await blobOf(a.u));
-    else if(op==='css') reply(await cssOf(a.u));
-    else if(op==='fetch'){
-      const r=await net(a.u,init(a.o)), body=await r.arrayBuffer();
-      reply({status:r.status,statusText:r.statusText||'',headers:[...r.headers],url:r.url||a.u,body},null,[body]);
-    }
-  }catch(err){ reply(null,String((err&&err.message)||err)); }
-});
+    const w=tab.el.contentWindow, pre=self.__uv$config.prefix; if(!w) return tab.url;
+    const loc=w.location; if(loc.origin!==location.origin||!loc.pathname.startsWith(pre)) return tab.url;
+    return self.__uv$config.decodeUrl(loc.pathname.slice(pre.length)+loc.search+loc.hash);
+  }catch(e){return tab.url}
+}
 
-$('#home-form').onsubmit=e=>{e.preventDefault(); load($('#home-input').value)};
-$('#addr-form').onsubmit=e=>{e.preventDefault(); load(addr.value); addr.blur()};
-document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>load(a.dataset.go));
-$('#b-back').onclick=()=>step(-1); $('#b-fwd').onclick=()=>step(1);
-$('#b-reload').onclick=()=>hist[hi]&&load(hist[hi],false);
-$('#b-home').onclick=()=>{token++; ld.classList.add('hidden'); progress(false); show(false); document.title='Browser · Severe'; $('#home-input').focus()};
+function makeFrame(t){
+  const el=document.createElement('iframe');
+  el.className='pframe'; el.setAttribute('allow','fullscreen; autoplay; clipboard-write'); el.title='Page';
+  el.addEventListener('load',()=>onFrameLoad(t));
+  return el;
+}
+
+function makeTab(url){
+  const t={id:nextId++,el:null,frame:null,eng:proxyEng,url:'',title:'New tab',icon:'',loading:false,tabEl:null};
+  const el=makeFrame(t); t.el=el;
+  view.insertBefore(el,statusEl);
+  const tabEl=document.createElement('div');
+  tabEl.className='tab sm-enter'; tabEl.setAttribute('role','tab');
+  tabEl.innerHTML='<span class="tab-ic"></span><span class="tab-title"></span><button class="tab-x" title="Close tab" aria-label="Close tab"></button>';
+  tabEl.querySelector('.tab-x').innerHTML=svg('x',14);
+  tabEl.addEventListener('click',e=>{ if(e.target.closest('.tab-x')){closeTab(t);} else select(t); });
+  tabEl.addEventListener('auxclick',e=>{ if(e.button===1){e.preventDefault();closeTab(t)} });
+  tabsEl.insertBefore(tabEl,newTabBtn); t.tabEl=tabEl;
+  tabs.push(t); renderTab(t);
+  select(t);
+  if(url) navigate(t,url);
+  saveSession();
+  return t;
+}
+
+function renderTab(t){
+  const ic=t.tabEl.querySelector('.tab-ic');
+  ic.className='tab-ic'+(t.loading?' spin':'');
+  if(t.loading) ic.innerHTML=svg('loader',14);
+  else if(t.icon){ ic.innerHTML=''; const i=new Image(); i.src=t.icon; i.alt=''; i.onerror=()=>{ic.innerHTML=svg('globe',14)}; ic.appendChild(i); }
+  else ic.innerHTML=svg('globe',14);
+  t.tabEl.querySelector('.tab-title').textContent=t.title;
+  t.tabEl.title=t.title;
+  t.tabEl.classList.toggle('active',t===cur);
+  t.tabEl.setAttribute('aria-selected',t===cur);
+}
+
+function select(t){
+  cur=t; hideStatus();
+  tabs.forEach(x=>{x.el.classList.toggle('active',x===t&&!!x.url); renderTab(x)});
+  home.classList.toggle('show',!t.url);
+  addr.value=t.url||''; icoAddr(t);
+  document.title=t.url?t.title+' · Severe':'Browser · Severe';
+  if(!t.url) setTimeout(()=>{ try{ (document.activeElement===document.body)&&$('#home-input').focus() }catch(e){} },0);
+  progress(t.loading);
+  renderShield();
+  t.tabEl.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+
+/* Closing a tab: it squeezes shut (the neighbours slide across into its space as its width collapses) while fading and
+   shrinking away, and the page it was showing fades out over whatever tab comes next. */
+const NOMOTION=matchMedia('(prefers-reduced-motion:reduce)');
+function tabOut(el,done){
+  if(!el.animate||NOMOTION.matches){ done&&done(); return; }
+  el.classList.add('closing'); el.style.pointerEvents='none'; el.style.overflow='hidden'; el.removeAttribute('role');
+  const w=el.getBoundingClientRect().width;
+  const a=el.animate([
+    {flexBasis:w+'px',minWidth:'0px',opacity:1,transform:'none',filter:'blur(0px)',offset:0},
+    {opacity:0,transform:'translateY(12px) scale(.82)',filter:'blur(3px)',offset:.5},
+    {flexBasis:'0px',minWidth:'0px',paddingLeft:'0px',paddingRight:'0px',opacity:0,transform:'translateY(12px) scale(.82)',filter:'blur(3px)',offset:1}
+  ],{duration:420,easing:'cubic-bezier(.5,0,.2,1)',fill:'forwards'});
+  a.onfinish=a.oncancel=()=>{ done&&done(); };
+}
+function frameOut(f){
+  if(!f.animate||NOMOTION.matches||!f.classList.contains('active')){ f.remove(); return; }
+  f.style.cssText='display:block;z-index:3;pointer-events:none';
+  const a=f.animate([{opacity:1,transform:'none',filter:'blur(0)'},{opacity:0,transform:'scale(.94) translateY(14px)',filter:'blur(6px)'}],
+    {duration:340,easing:'cubic-bezier(.5,0,.9,.4)',fill:'forwards'});
+  a.onfinish=a.oncancel=()=>f.remove();
+}
+function closeTab(t){
+  const i=tabs.indexOf(t); if(i<0) return;
+  tabs.splice(i,1);
+  const wasCur=cur===t, frame=t.el, tabEl=t.tabEl;
+  if(!tabs.length){ tabOut(tabEl,()=>tabEl.remove()); frameOut(frame); makeTab(); return; }
+  if(wasCur) select(tabs[Math.min(i,tabs.length-1)]);
+  frameOut(frame);                       // after select(): the old page is faded out on top of the new one
+  tabOut(tabEl,()=>tabEl.remove());
+  saveSession();
+}
+
+function icoAddr(t){ const a=$('#addr-ic'); a.innerHTML=svg(t&&/^https:/i.test(t.url)?'lock':'search',16); }
+function progress(on){ if(on){bar.style.transition='none';bar.style.width='0';bar.style.opacity='1';void bar.offsetWidth;bar.style.transition='width 8s cubic-bezier(.1,.7,.2,1)';bar.style.width='85%'} else {bar.style.transition='width .25s ease,opacity .4s ease .15s';bar.style.width='100%';bar.style.opacity='0'} }
+
+async function navigate(t,input){
+  const url=normalize(input); if(!url) return;
+  t.tries=null; t.failed=false; hideStatus(); watch(t);
+  t.url=url; t.title=(()=>{try{return new URL(url).hostname}catch(e){return url}})(); t.icon=''; t.loading=true;
+  if(t===cur){ home.classList.remove('show'); t.el.classList.add('active'); addr.value=url; icoAddr(t); progress(true); }
+  renderTab(t);
+  try{
+    // switching engines gives the tab a fresh frame: a page loaded by one engine can't be steered by the other
+    if(t.eng!==proxyEng){
+      const old=t.el, el=makeFrame(t); el.className=old.className;
+      old.replaceWith(el); t.el=el; t.frame=null; t.eng=proxyEng;
+    }
+    if(proxyEng==='ultraviolet'){
+      await startUV(); hideStatus();
+      t.el.src=self.__uv$config.prefix+self.__uv$config.encodeUrl(url);
+    } else {
+      const c=await startScramjet(); await SealExt.ready; hideStatus();
+      if(!t.frame) t.frame=c.createFrame(t.el,{plugins:[SealAdblock.plugin(t),SealExt.plugin(t),SealInject.plugin()]});
+      t.frame.go(url);
+    }
+  }catch(e){
+    t.loading=false; renderTab(t); if(t===cur) progress(false);
+    showStatus('Could not start the proxy','<code></code>');
+    statusEl.querySelector('code').textContent=String((e&&e.message)||e);
+  }
+  saveSession();
+}
+
+function onFrameLoad(t){
+  if(t.eng==='ultraviolet'){ const src=t.el.getAttribute('src'); if(!src||src==='about:blank') return; }
+  else if(!t.frame) return;
+  if(t.eng==='scramjet'&&isErrorPage(t)){ fallback(t); return; }
+  t.loading=false; t.failed=false; clearTimeout(t.timer);
+  try{
+    const d=t.el.contentDocument;
+    const u=realUrl(t); if(u&&u!==t.url){t.url=u}
+    const title=d&&d.title; t.title=title||(()=>{try{return new URL(t.url).hostname}catch(e){return t.url}})();
+    const l=d&&d.querySelector('link[rel~="icon" i],link[rel="shortcut icon" i]');
+    t.icon=l&&l.href||'';
+  }catch(e){}
+  renderTab(t);
+  if(t===cur){ addr.value=t.url; icoAddr(t); progress(false); document.title=t.title+' · Severe'; }
+  saveSession();
+}
+
+// Pages change their address without a full load (pushState, hash links): keep the address bar in step.
+setInterval(()=>{
+  for(const t of tabs){
+    if(t.loading||(t.eng==='ultraviolet'?!t.url:!(controller&&t.frame))) continue;
+    const u=realUrl(t);
+    let changed=false;
+    if(u&&u!==t.url){ t.url=u; changed=true; }
+    try{ const ti=t.el.contentDocument&&t.el.contentDocument.title; if(ti&&ti!==t.title){ t.title=ti; changed=true; } }catch(e){}
+    if(changed){ renderTab(t); if(t===cur){ if(document.activeElement!==addr) addr.value=t.url; icoAddr(t); document.title=t.title+' · Severe'; } saveSession(); }
+  }
+},700);
+
+function saveSession(){ try{ sessionStorage.setItem('seal.tabs',JSON.stringify({urls:tabs.map(t=>t.url),cur:tabs.indexOf(cur)})) }catch(e){} }
+
+/* ═══ Ad blocker (Scramjet only): shield button + popup ═══ */
+const shieldBtn=$('#b-shield'), shieldPop=$('#shield'), shieldN=document.createElement('span');
+shieldN.className='n'; shieldBtn.appendChild(shieldN);
+function renderShield(){
+  if(!cur) return;
+  const s=SealAdblock.state(cur), uv=(cur.url?cur.eng:proxyEng)==='ultraviolet', on=s.enabled&&!s.paused&&!uv;
+  const site=cur.url?s.site:'';
+  shieldBtn.classList.toggle('on',on);
+  shieldN.textContent=on&&site&&s.count?(s.count>999?'999+':s.count):'';
+  $('#sh-status').textContent=uv?'Not available':!s.enabled?'Ad blocker off':s.paused&&site?'Paused for this site':'Ad blocker on';
+  $('#sh-info').textContent=uv?'Ad blocking works with the Scramjet engine.':site?site+' · '+s.count+' blocked or hidden':'';
+  $('#sh-toggle').textContent=s.enabled?'Turn off':'Turn on';
+  $('#sh-toggle').disabled=uv;
+  $('#sh-pause').textContent=s.paused&&site?'Re-enable for this site':'Pause for this site';
+  $('#sh-pause').disabled=uv||!site||(!s.enabled&&!s.cookies);
+  $('#sh-cookies').textContent='Hide cookie banners: '+(s.cookies?'on':'off');
+  $('#sh-cookies').setAttribute('aria-pressed',s.cookies);
+  $('#sh-cookies').disabled=uv;
+}
+SealAdblock.onChange(t=>{ if(t===cur) renderShield(); });
+const closeShield=()=>{ shieldPop.classList.remove('show'); $('#gmask').classList.remove('show'); };
+shieldBtn.onclick=()=>{
+  if(shieldPop.classList.contains('show')) return closeShield();
+  $('#sh-filters').value=SealAdblock.filters; renderShield();
+  shieldPop.classList.add('show'); $('#gmask').classList.add('show');
+};
+$('#gmask').onclick=()=>{ closeShield(); closeExtPage(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&shieldPop.classList.contains('show')) closeShield(); });
+// blocked requests can't be un-blocked in place, so changes reload the page
+function applyShield(){ tabs.forEach(t=>SealAdblock.refresh(t)); renderShield(); if(cur.url) $('#b-reload').click(); }
+$('#sh-toggle').onclick=()=>{ SealAdblock.setEnabled(!SealAdblock.state(cur).enabled); applyShield(); };
+$('#sh-cookies').onclick=()=>{ SealAdblock.setCookies(!SealAdblock.state(cur).cookies); applyShield(); };
+$('#sh-pause').onclick=()=>{ SealAdblock.togglePause(SealAdblock.state(cur).site); applyShield(); };
+$('#sh-save').onclick=()=>{ SealAdblock.setFilters($('#sh-filters').value); applyShield(); closeShield(); };
+
+/* ═══ Extensions (Scramjet only): list, add, remove ═══ */
+const extDlg=$('#extdlg'), extMsg=$('#ext-msg');
+let extDirty=false;
+const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+/* popup / settings page of one extension */
+const extPop=$('#extpop'), extFrame=$('#extframe');
+let extSession=null, extTurn=0;
+function closeExtPage(){
+  extTurn++;
+  if(!extSession) return;
+  extSession.dispose(); extSession=null; extFrame.removeAttribute('srcdoc');
+  extPop.classList.remove('show'); $('#gmask').classList.remove('show');
+}
+async function showExtPage(x,path){
+  closeExtPage(); closeShield();
+  const turn=extTurn, fit=path===x.popup, frame=extFrame;
+  const session=await SealExt.openPage(x.id,path,fit,{
+    post:m=>frame.contentWindow&&frame.contentWindow.postMessage(m,'*'),
+    tab:()=>({url:cur.url,title:cur.title,win:cur.el.contentWindow}),
+    openTab:u=>{ closeExtPage(); makeTab(u); },
+    navigate:u=>{ closeExtPage(); navigate(cur,u); },
+    reload:()=>$('#b-reload').click(),
+    openPage:p=>showExtPage(x,p),
+    close:closeExtPage,
+    size:(w,h)=>{ if(!fit) return; frame.style.width=Math.min(800,Math.max(25,w))+'px'; frame.style.height=Math.min(600,Math.max(25,h))+'px'; }
+  });
+  if(turn!==extTurn) return session.dispose();   // closed or replaced while loading
+  extSession=session;
+  frame.style.width=fit?'800px':'640px'; frame.style.height='600px';
+  frame.title=x.title; extPop.setAttribute('aria-label',x.title);
+  frame.srcdoc=session.html;
+  extPop.classList.add('show'); $('#gmask').classList.add('show');
+}
+addEventListener('message',e=>{ if(extSession&&e.source===extFrame.contentWindow) extSession.handle(e.data); });
+addEventListener('keydown',e=>{ if(e.key==='Escape') closeExtPage(); });
+// one toolbar button per extension that is on: its popup, else its settings page, else the list
+function renderExtIcons(list){
+  const box=$('#ext-icons'); box.innerHTML='';
+  list.filter(x=>x.enabled).forEach(x=>{
+    const b=el('button','tb-btn'); b.type='button'; b.title=x.title; b.setAttribute('aria-label',x.title);
+    const letter=()=>el('span','letter',(x.name||'?').trim().charAt(0).toUpperCase());
+    if(x.icon){ const i=new Image(); i.alt=''; i.onerror=()=>i.replaceWith(letter()); i.src=x.icon; b.appendChild(i); }
+    else b.appendChild(letter());
+    b.onclick=()=>{
+      const page=x.popup||x.options;
+      if(!page) return $('#b-ext').click();
+      showExtPage(x,page).catch(e=>{ $('#b-ext').click(); extMsg.textContent=String(e.message||e); });
+    };
+    box.appendChild(b);
+  });
+}
+function renderExts(){
+  const box=$('#ext-list'), list=SealExt.list(); box.innerHTML='';
+  renderExtIcons(list);
+  if(!list.length) box.appendChild(el('p','modal-note','No extensions yet.'));
+  list.forEach(x=>{
+    const row=el('div','ext'), head=el('div','ext-h');
+    const on=el('button','btn-ghost',x.enabled?'On':'Off'), rm=el('button','btn-ghost','Remove');
+    on.type=rm.type='button'; on.setAttribute('aria-pressed',x.enabled);
+    on.onclick=async()=>{ extDirty=true; await SealExt.setEnabled(x.id,!x.enabled); };
+    rm.onclick=async()=>{ if(!await SealDialog.confirm('Remove "'+x.name+'"? Its saved settings are deleted too.')) return; extDirty=true; await SealExt.uninstall(x.id); };
+    if(x.icon){ const i=el('img','ext-ic'); i.src=x.icon; i.alt=''; head.appendChild(i); }
+    head.append(el('b','',x.name+(x.version?' '+x.version:'')));
+    if(x.enabled&&x.options){ const set=el('button','btn-ghost','Settings'); set.type='button'; set.onclick=()=>{ closeExt(); showExtPage(x,x.options); }; head.appendChild(set); }
+    head.append(on,rm); row.appendChild(head);
+    if(x.description) row.appendChild(el('p','modal-note',x.description));
+    x.warnings.forEach(w=>row.appendChild(el('p','modal-note','⚠ '+w)));
+    box.appendChild(row);
+  });
+}
+SealExt.onChange(renderExts);
+SealExt.ready.then(renderExts);   // they may have finished loading before this script ran
+async function addExt(work){
+  extMsg.textContent='Adding…'; $('#ext-store').disabled=$('#ext-file').disabled=true;
+  try{ const x=await work(); extDirty=true; extMsg.textContent='Added '+x.name+'.'; $('#ext-url').value=''; }
+  catch(e){ extMsg.textContent=String((e&&e.message)||e); }
+  $('#ext-store').disabled=$('#ext-file').disabled=false; $('#ext-file').value='';
+}
+$('#ext-store').onclick=()=>addExt(async()=>SealExt.installFromStore($('#ext-url').value,(await startScramjet()).transport));
+$('#ext-file').onchange=e=>{ const f=e.target.files[0]; if(f) addExt(async()=>SealExt.install(await f.arrayBuffer())); };
+$('#b-ext').onclick=()=>{ extMsg.textContent=''; renderExts(); extDlg.classList.remove('hidden'); };
+// changes apply to the open page when the list is closed
+const closeExt=()=>{ extDlg.classList.add('hidden'); if(extDirty&&cur&&cur.url) $('#b-reload').click(); extDirty=false; };
+$('#ext-close').onclick=closeExt; extDlg.onclick=e=>{ if(e.target===extDlg) closeExt(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&!extDlg.classList.contains('hidden')) closeExt(); });
+
+/* ═══ JavaScript injector (Scramjet only) ═══ */
+const injDlg=$('#injdlg'), injPick=$('#inj-pick'), injMsg=$('#inj-msg');
+let injId=null;
+function injShow(id){
+  const list=SealInject.list(), s=list.find(x=>x.id===id);
+  injId=s?s.id:null;
+  injPick.replaceChildren(new Option('New script',''),...list.map(x=>new Option(x.name+(x.enabled?'':' (off)'),x.id)));
+  injPick.value=injId||'';
+  $('#inj-name').value=s?s.name:''; $('#inj-match').value=s?s.match:''; $('#inj-code').value=s?s.code:'';
+  $('#inj-at').value=s?s.runAt:'end'; $('#inj-frames').checked=!!(s&&s.frames); $('#inj-on').checked=s?s.enabled:true;
+  $('#inj-del').disabled=!s;
+}
+const injClose=()=>injDlg.classList.add('hidden');
+$('#b-inject').onclick=()=>{
+  injMsg.textContent=proxyEng==='ultraviolet'?'Auto-run needs Scramjet.':'';
+  injShow(injId); injDlg.classList.remove('hidden');
+};
+$('#inj-close').onclick=injClose; injDlg.onclick=e=>{ if(e.target===injDlg) injClose(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape') injClose(); });
+injPick.onchange=()=>{ injMsg.textContent=''; injShow(injPick.value); };
+function injStore(){
+  const code=$('#inj-code').value, h=SealInject.header(code);
+  const match=$('#inj-match').value.trim()||h.match.join('\n');
+  if(!code.trim()){ injMsg.textContent='Add some code first.'; return null; }
+  const s={id:injId||String(Date.now()), name:$('#inj-name').value.trim()||h.name||'Untitled script', match, code,
+    runAt:h.runAt?(h.runAt==='start'?'start':'end'):$('#inj-at').value, frames:$('#inj-frames').checked, enabled:$('#inj-on').checked};
+  const list=SealInject.list(), i=list.findIndex(x=>x.id===s.id);
+  if(i<0) list.push(s); else list[i]=s;
+  try{ SealInject.save(list); }catch(e){ injMsg.textContent='Could not save: browser storage is full or blocked.'; return null; }
+  injShow(s.id); injBar(); injMsg.textContent='Saved.';
+  return s;
+}
+$('#inj-save').onclick=injStore;
+$('#inj-run').onclick=()=>{ const s=injStore(); if(s){ injClose(); runScript(s); } };
+$('#inj-del').onclick=async()=>{
+  const id=injId;
+  if(!id||!await SealDialog.confirm('Delete this script?')) return;
+  SealInject.save(SealInject.list().filter(x=>x.id!==id)); injShow(null); injBar(); injMsg.textContent='Deleted.';
+};
+
+/* ═══ Wire up the chrome ═══ */
+newTabBtn.onclick=()=>makeTab();
+$('#addr-form').onsubmit=e=>{e.preventDefault(); const v=addr.value.trim(); if(/^javascript:/i.test(v)){ runScript({name:'Bookmarklet',code:v}); addr.value=cur.url; } else navigate(cur,v); addr.blur()};
+$('#home-form').onsubmit=e=>{e.preventDefault(); navigate(cur,$('#home-input').value); $('#home-input').value=''};
+document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>navigate(cur,a.dataset.go));
 addr.onfocus=()=>addr.select();
+const uvHist=(t,fn)=>{ try{ t.el.contentWindow.history[fn]() }catch(e){} };
+$('#b-back').onclick=()=>{ if(cur.eng==='ultraviolet') uvHist(cur,'back'); else if(cur.frame) cur.frame.back(); };
+$('#b-fwd').onclick=()=>{ if(cur.eng==='ultraviolet') uvHist(cur,'forward'); else if(cur.frame) cur.frame.forward(); };
+$('#b-reload').onclick=()=>{
+  if(!cur.url) return;
+  if(cur.eng!==proxyEng) return navigate(cur,cur.url);   // engine changed since this tab loaded: reopen it in the new one
+  if(cur.eng==='ultraviolet'){ cur.loading=true; renderTab(cur); progress(true); try{ cur.el.contentWindow.location.reload() }catch(e){ navigate(cur,cur.url) } }
+  else if(cur.frame){ cur.loading=true; renderTab(cur); progress(true); cur.frame.reload(); }
+  else navigate(cur,cur.url);
+};
+// "home" = a fresh new-tab page in this tab; the page behind it stays loaded until you navigate
+$('#b-home').onclick=()=>{ cur.url=''; cur.title='New tab'; cur.icon=''; cur.loading=false; if(cur.frame||cur.eng==='ultraviolet') cur.el.src='about:blank'; renderTab(cur); select(cur); $('#home-input').focus(); saveSession(); };
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){ e.preventDefault(); addr.focus(); }
+  if(e.altKey&&e.key==='ArrowLeft'){ e.preventDefault(); $('#b-back').click(); }
+  if(e.altKey&&e.key==='ArrowRight'){ e.preventDefault(); $('#b-fwd').click(); }
+});
 
+/* engine toggle: Scramjet and Ultraviolet are this page (the current tab reopens in the chosen one); GUST is gust.html */
+const gustUrl=u=>'/gust.html'+(u?'?url='+encodeURIComponent(u):'');
+const engBtns=document.querySelectorAll('#eng button');
+const markEng=()=>engBtns.forEach(b=>b.classList.toggle('on',b.dataset.eng===proxyEng));
+markEng();
+engBtns.forEach(b=>{
+  b.onclick=()=>{
+    const e=b.dataset.eng;
+    if(e==='gust'){ store.set('seal.proxyEngine','gust'); location.href=gustUrl(cur&&cur.url); return; }
+    if(e===proxyEng) return;
+    proxyEng=e; store.set('seal.proxyEngine',e); markEng();
+    startEngine(e).catch(()=>{});
+    if(cur&&cur.url) navigate(cur,cur.url);
+  };
+});
 /* settings */
 const eng=$('#s-engine'); Object.keys(ENGINES).forEach(k=>eng.add(new Option(k,k)));
 const dlg=$('#settings');
-$('#open-settings').onclick=()=>{$('#s-wisp').value=wisp; eng.value=engine; dlg.classList.remove('hidden')};
+const srv=$('#s-server'), wispIn=$('#s-wisp'), lat={};
+function fillServers(){
+  const cur=srv.value||server; srv.innerHTML='';
+  const opt=(v,l,g)=>{ const o=new Option(l,v); g.appendChild(o); };
+  const g0=document.createElement('optgroup'); g0.label='Choose for me';
+  opt('auto','Auto (fastest Wisp)',g0); opt('custom','Custom Wisp URL…',g0); srv.appendChild(g0);
+  const lab=u=>hostOf(u)+(u in lat?(lat[u]==null?'  ✕ down':'  '+lat[u]+' ms'):'');
+  const g1=document.createElement('optgroup'); g1.label='Wisp (Scramjet + Ultraviolet)';
+  WISP_SERVERS.forEach(u=>opt(u,lab(u),g1)); srv.appendChild(g1);
+  const g2=document.createElement('optgroup'); g2.label='Bare (Ultraviolet only)';
+  BARE_SERVERS.forEach(u=>opt(u,lab(u),g2)); srv.appendChild(g2);
+  srv.value=cur; if(srv.value!==cur) srv.value='custom';
+  wispIn.style.display=srv.value==='custom'?'':'none';
+}
+srv.onchange=()=>{ wispIn.style.display=srv.value==='custom'?'':'none'; };
+$('#s-test').onclick=async()=>{
+  const b=$('#s-test'); b.disabled=true; b.textContent='Testing…';
+  await Promise.all([...WISP_SERVERS,...BARE_SERVERS].map(async u=>{ lat[u]=await probe(u,5000); fillServers(); }));
+  b.disabled=false; b.textContent='Test all servers';
+};
+$('#open-settings').onclick=()=>{ srv.value=server; wispIn.value=store.get('seal.wisp',DEFAULT_WISP); fillServers(); eng.value=engine; dlg.classList.remove('hidden') };
 const closeDlg=()=>dlg.classList.add('hidden');
 $('#close-settings').onclick=closeDlg; dlg.onclick=e=>{if(e.target===dlg) closeDlg()};
-$('#s-save').onclick=()=>{
-  wisp=$('#s-wisp').value.trim()||wisp; engine=eng.value;
-  store.set('seal.wisp',wisp); store.set('seal.engine',engine);
-  if(window.libcurl&&libcurl.ready) libcurl.set_websocket(wisp);
+$('#s-save').onclick=async()=>{
+  server=srv.value; engine=eng.value;
+  if(server==='custom'){ const v=wispIn.value.trim(); if(v) store.set('seal.wisp',v); }
+  store.set('seal.server',server); store.set('seal.engine',engine);
+  try{ sessionStorage.removeItem('seal.autoWisp') }catch(e){}
   closeDlg();
+  // apply to whatever is already running
+  if(controller||bareMux){
+    await resolveServer();
+    if(controller) controller.setTransport(new LibcurlClient({wisp}));
+    if(bareMux) bareMux.setTransport(...uvTransport()).catch(()=>{});
+  }
 };
 
-/* proxy.html?url=https://example.com opens straight into a page, handy for linking from other Seal pages */
-const q=new URLSearchParams(location.search).get('url'); if(q) load(q);
+/* ═══ Bookmarks, history and automatic server fallback ═══ */
+const readList=k=>{ try{const a=JSON.parse(store.get(k,'[]')); return Array.isArray(a)?a:[]}catch(e){return []} };
+const writeList=(k,a)=>store.set(k,JSON.stringify(a));
+const BM='seal.bookmarks', HIST='seal.history';
+const mk=(tag,cls,text)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(text!=null) n.textContent=text; return n; };
+
+function recordVisit(t){
+  if(!t.url||t.loading||t.failed) return;
+  const a=readList(HIST);
+  if(t.seen===t.url){ const h=a.find(x=>x.url===t.url); if(h&&h.title!==t.title){ h.title=t.title; writeList(HIST,a); } return; }
+  t.seen=t.url;
+  if(a[0]&&a[0].url===t.url) a.shift();
+  a.unshift({url:t.url,title:t.title,at:Date.now()}); writeList(HIST,a.slice(0,500));
+}
+
+let libBtns=null;
+function initLibrary(){
+  const star=mk('button','tb-btn'), open=mk('button','tb-btn');
+  star.id='b-star'; star.textContent='☆'; open.id='b-library'; open.textContent='☰'; open.title='Bookmarks and history';
+  open.setAttribute('aria-label',open.title); $('#b-shield').before(star,open); libBtns={star};
+  const dlg=mk('div','modal-overlay hidden'), box=mk('div','modal'), x=mk('button','modal-close','×'),
+    pick=mk('div'), find=mk('input'), list=mk('div'), clear=mk('button','btn-ghost','Clear history');
+  box.style.cssText='display:flex;flex-direction:column;gap:12px'; pick.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+  let which=BM; find.type='text'; find.placeholder='Search'; list.style.cssText='max-height:45vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px';
+  const draw=()=>{
+    const q=find.value.toLowerCase(), rows=readList(which).filter(i=>(i.title+' '+i.url).toLowerCase().includes(q));
+    list.textContent=rows.length?'':'Nothing here yet.'; clear.hidden=which!==HIST;
+    rows.forEach(i=>{
+      const row=mk('div'), go=mk('button','btn-ghost',i.title||i.url), del=mk('button','btn-ghost','×');
+      row.style.cssText='display:flex;gap:8px;flex:none'; go.style.cssText='flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      go.title=i.url; del.setAttribute('aria-label','Remove');
+      go.onclick=()=>{ dlg.classList.add('hidden'); navigate(cur,i.url); };
+      del.onclick=()=>{ writeList(which,readList(which).filter(o=>!(o.url===i.url&&o.at===i.at))); draw(); };
+      row.append(go,del); list.append(row);
+    });
+  };
+  [['Bookmarks',BM],['History',HIST]].forEach(([name,k])=>{ const b=mk('button','btn-ghost',name); b.onclick=()=>{which=k;draw()}; pick.append(b); });
+  find.oninput=draw; clear.onclick=()=>{ writeList(HIST,[]); draw(); };
+  x.onclick=()=>dlg.classList.add('hidden'); dlg.onclick=e=>{ if(e.target===dlg) x.click(); };
+  box.append(x,mk('h2','','Library'),pick,find,list,clear); dlg.append(box); document.body.append(dlg);
+  open.onclick=()=>{ find.value=''; draw(); dlg.classList.remove('hidden'); };
+  const toggle=()=>{
+    if(!cur.url) return;
+    const a=readList(BM), rest=a.filter(i=>i.url!==cur.url);
+    writeList(BM,rest.length<a.length?rest:[{url:cur.url,title:cur.title,at:Date.now()},...a]); mark();
+  };
+  star.onclick=toggle;
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape') dlg.classList.add('hidden');
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){ e.preventDefault(); toggle(); }
+  });
+}
+function mark(){
+  const on=!!cur&&readList(BM).some(i=>i.url===cur.url);
+  libBtns.star.textContent=on?'★':'☆'; libBtns.star.title=on?'Remove bookmark':'Bookmark this page';
+  libBtns.star.setAttribute('aria-label',libBtns.star.title);
+}
+
+// A Scramjet page that fails is retried on up to two other servers before we give up.
+const isErrorPage=t=>{ try{ return t.el.contentDocument.body.textContent.trim().startsWith('Internal Service Worker Error') }catch(e){ return false } };
+async function fallback(t){
+  if(t.retrying||t.eng!=='scramjet'||!t.frame) return;
+  t.retrying=true; t.failed=true;
+  const url=t.url; t.tries=t.tries||new Set([wisp]);
+  const moved=()=>t.url!==url||!tabs.includes(t);
+  let next=null;
+  if(t.tries.size<3) for(const u of WISP_SERVERS){
+    if(t.tries.has(u)) continue;
+    if(t===cur) showStatus('That page did not load','Trying another server…');
+    if(await probe(u,4000)!=null){ next=u; break; }
+    t.tries.add(u);
+  }
+  t.retrying=false;
+  if(moved()) return hideStatus();
+  if(next){
+    t.tries.add(next); wisp=next; controller.setTransport(new LibcurlClient({wisp}));   // applies to every tab until reload
+    hideStatus(); t.failed=false; t.loading=true; renderTab(t); watch(t); t.frame.go(url);
+    return;
+  }
+  t.loading=false; renderTab(t); if(t!==cur) return;
+  progress(false); showStatus('That page did not load','The site or the proxy servers may be down.<br><br>');
+  const again=mk('button','btn-ghost','Try again'), uv=mk('button','btn-ghost','Open in Ultraviolet'), no=mk('button','btn-ghost','Dismiss');
+  again.onclick=()=>{ hideStatus(); t.tries=null; navigate(t,url); };
+  uv.onclick=()=>{ hideStatus(); $('#eng [data-eng="ultraviolet"]').click(); };
+  no.onclick=hideStatus;
+  const acts=mk('div'); acts.style.cssText='display:flex;gap:10px;flex-wrap:wrap;justify-content:center';
+  acts.append(again,uv,no); $('#status-p').append(acts);
+}
+// no load event and still a blank page after 30 s counts as a failure too
+function watch(t){
+  clearTimeout(t.timer);
+  t.timer=setTimeout(()=>{
+    let blank=true; try{ const b=t.el.contentDocument.body; blank=!b||!b.children.length }catch(e){}
+    if(t.loading&&blank&&tabs.includes(t)) fallback(t);
+  },30000);
+}
+
+/* ═══ Start: restore tabs (or open ?url=…), then warm the proxy up in the background ═══ */
+const CHROME=!!window.__SEAL_CHROME||new URLSearchParams(location.search).get('chrome')==='1';
+/* command bar hook (js/cmdbar.js): open an address in the current tab, or in a fresh one */
+if(!CHROME) window.__sealProxy={ go:(u,newTab)=>{ if(newTab||!cur) makeTab(u); else navigate(cur,u); },
+  // used by the command bar (js/cmdbar.js)
+  tabs:()=>tabs.map(t=>({title:t.title,url:t.url,active:t===cur,go:()=>select(t)})),
+  state:()=>({url:cur?cur.url:''}),
+  newTab:()=>makeTab(), closeTab:()=>{ if(cur) closeTab(cur) }, reload:()=>$('#b-reload').click() };
+
+if(!CHROME){ initLibrary(); setInterval(()=>{ tabs.forEach(recordVisit); if(cur) mark(); },1000); }
+
+/* ═══ Chrome mode: this page is the toolbar of gust.html (the GUST engine), which it drives directly ═══ */
+function initChrome(){
+  document.documentElement.classList.add('chrome');
+  // links in the toolbar (the Severe logo) must leave the whole page, not load inside this strip
+  document.querySelectorAll('a[href]').forEach(l=>{ l.target='_top'; });
+  const G=()=>{ try{ return parent.__sealGust }catch(e){ return null } };
+  const gmenu=$('#gmenu'), gmask=$('#gmask');
+  let last='', wasLoading=false;
+  const key=st=>JSON.stringify([st.tabs,st.active,st.canBack,st.canFwd,st.url]);
+
+  let prevIds=[];                      // ids of the tabs drawn last time, in order
+  function render(st){
+    const old=[...tabsEl.querySelectorAll('.tab:not(.closing)')], now=new Set(st.tabs.map(t=>t.id));
+    const gone=[]; old.forEach((e,i)=>{ if(!now.has(prevIds[i])) gone.push({el:e,at:i}); else e.remove(); });
+    gone.forEach(g=>g.el.removeAttribute('data-id'));
+    prevIds=st.tabs.map(t=>t.id);
+    st.tabs.forEach(t=>{
+      const el=document.createElement('div');
+      el.className='tab'+(t.id===st.active?' active':''); el.setAttribute('role','tab');
+      el.innerHTML='<span class="tab-ic"></span><span class="tab-title"></span><button class="tab-x" title="Close tab" aria-label="Close tab"></button>';
+      el.querySelector('.tab-ic').innerHTML=svg('globe',14);
+      el.querySelector('.tab-title').textContent=t.title; el.title=t.title;
+      el.querySelector('.tab-x').innerHTML=svg('x',14);
+      el.addEventListener('click',e=>{ const g=G(); if(!g) return; if(e.target.closest('.tab-x')){ g.closeTab(t.id); sync(); } else g.switchTab(t.id); });
+      el.addEventListener('auxclick',e=>{ if(e.button===1){ e.preventDefault(); const g=G(); if(g){ g.closeTab(t.id); sync(); } } });
+      tabsEl.insertBefore(el,newTabBtn);
+    });
+    // tabs that were closed stay where they were and squeeze shut, then go
+    gone.forEach(g=>{
+      const live=[...tabsEl.querySelectorAll('.tab:not(.closing)')];
+      tabsEl.insertBefore(g.el,live[g.at]||newTabBtn);
+      tabOut(g.el,()=>g.el.remove());
+    });
+  }
+  function sync(){
+    const g=G(); if(!g) return; const st=g.state(), k=key(st);
+    if(k!==last){ last=k; render(st); $('#b-back').disabled=!st.canBack; $('#b-fwd').disabled=!st.canFwd;
+      if(document.activeElement!==addr) addr.value=st.url; $('#addr-ic').innerHTML=svg(/^https:/i.test(st.url)?'lock':'search',16); }
+    if(st.loading!==wasLoading){ wasLoading=st.loading; progress(st.loading); }
+  }
+  setInterval(sync,300); sync();
+
+  newTabBtn.onclick=()=>{ const g=G(); if(g) g.newTab(); };
+  $('#addr-form').onsubmit=e=>{ e.preventDefault(); const g=G(), u=normalize(addr.value); if(g&&u) g.go(u); addr.blur(); };
+  $('#b-back').onclick=()=>{ const g=G(); if(g) g.back(); };
+  $('#b-fwd').onclick=()=>{ const g=G(); if(g) g.forward?g.forward():g.fwd(); };
+  $('#b-reload').onclick=()=>{ const g=G(); if(g) g.reload(); };
+  $('#b-home').onclick=()=>{ const g=G(); if(g) g.home(); };
+  $('#open-settings').onclick=()=>{ const g=G(); if(g) g.click('settingsBtn'); };
+  // GUST keeps its own extensions: the puzzle button opens GUST's panel, not the Scramjet list
+  $('#b-ext').onclick=()=>{ const g=G(); if(g) g.click('extPuzzleBtn'); };
+
+  // engine toggle: Scramjet / Ultraviolet reopen the current page in proxy.html (top level)
+  document.querySelectorAll('#eng button').forEach(b=>{
+    b.classList.toggle('on',b.dataset.eng==='gust');
+    b.onclick=()=>{
+      const e=b.dataset.eng; if(e==='gust') return;
+      store.set('seal.proxyEngine',e);
+      const g=G(), u=g?g.state().url:'';
+      top.location.href='/proxy.html?engine='+e+(u?'&url='+encodeURIComponent(u):'');
+    };
+  });
+
+  // GUST's own features, reached from the toolbar (their panels open inside the page area)
+  const ITEMS=[['Find in page','findOmniBtn'],['Bookmark this page','bookmarkBtn'],['History','historyBtn'],
+    ['Ad blocker','blockToggle'],['DevTools','devToggle'],['Code','codeBtn'],['AI','aiBtn'],['GUST Link','gustLinkBtn'],['Extensions','extPuzzleBtn'],
+    ['Fullscreen','fullscreenBtn'],['Settings','settingsBtn']];
+  function closeMenu(){ gmenu.classList.remove('show'); gmask.classList.remove('show'); const g=G(); if(g) g.chromeHeight('148px'); }
+  function openMenu(){
+    const g=G(); if(!g) return; const st=g.state();
+    gmenu.innerHTML='';
+    ITEMS.forEach(([label,id])=>{
+      const b=document.createElement('button'); b.setAttribute('role','menuitem');
+      b.innerHTML='<span></span><span class="sub"></span>'; b.firstChild.textContent=label;
+      if(id==='blockToggle') b.lastChild.textContent=st.blocking?'on':'off';
+      b.onclick=()=>{ closeMenu(); setTimeout(()=>{ const gg=G(); if(gg) gg.click(id); },30); };
+      gmenu.appendChild(b);
+    });
+    g.chromeHeight('100%'); gmask.classList.add('show'); gmenu.classList.add('show');
+  }
+  $('#b-tools').onclick=e=>{ e.stopPropagation(); gmenu.classList.contains('show')?closeMenu():openMenu(); };
+  gmask.onclick=closeMenu;
+  addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(); });
+}
+
+const q=new URLSearchParams(location.search).get('url');
+let saved=null; try{ saved=JSON.parse(sessionStorage.getItem('seal.tabs')||'null') }catch(e){}
+if(CHROME){ initChrome(); } else {
+if(location.search){ try{ history.replaceState(null,'',location.pathname) }catch(e){} }
+if(q){ makeTab(q); }
+else if(saved&&saved.urls&&saved.urls.length){
+  saved.urls.forEach(u=>makeTab(u));
+  const t=tabs[saved.cur]; if(t) select(t);
+}
+else makeTab();
+startEngine(proxyEng).catch(()=>{});
+}
+
+/* one-click bookmarklet bar: runs on the open page, no reload */
+let toastTimer=0;
+function toast(msg){ const t=$('#inj-toast'); t.textContent=msg; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.textContent=''},msg.startsWith('Ran ')?1500:6000); }
+function runScript(s){
+  if(!cur||!cur.url||cur.loading) return toast(cur&&cur.loading?'Wait for the page to finish loading.':'Open a page first.');
+  const error=SealInject.runNow(cur.el.contentWindow,s);
+  toast(error?s.name+': '+error:'Ran '+s.name);
+}
+function injEdit(id){ injMsg.textContent=''; injShow(id); injDlg.classList.remove('hidden'); }
+function injBar(){
+  const list=SealInject.list(), box=$('#bmbar');
+  document.documentElement.classList.toggle('has-bm',list.length>0&&!document.documentElement.classList.contains('chrome'));
+  box.replaceChildren(...list.map(s=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=s.name; b.title='Run '+s.name+' (right-click to edit)';
+    b.onclick=()=>runScript(s);
+    b.oncontextmenu=e=>{ e.preventDefault(); injEdit(s.id); };
+    return b;
+  }));
+}
+injBar();
+addEventListener('storage',e=>{ if(e.key==='sealInjector.v1') injBar(); });
 </script>
 </body>
 </html>

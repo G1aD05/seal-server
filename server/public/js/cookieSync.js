@@ -92,7 +92,7 @@ async function pushCookiesToServer() {
   if (snapshot === lastPushedSnapshot) return;
   lastPushedSnapshot = snapshot;
   backupCookiesLocal(cookieSyncUser);
-  try { await API.setCookieSync(live); } catch {}
+  try { await API.setCookieSync(live); } catch { markUnsynced(); }
 }
 
 // Last-chance push as the page closes, so progress made in the final few
@@ -157,7 +157,7 @@ async function pushStorageToServer(opts = {}) {
     return;
   }
   lastPushedStorage = snapshot;
-  try { await API.setStorageSync(live, opts); } catch { lastPushedStorage = ''; } // retry on the next tick
+  try { await API.setStorageSync(live, opts); localStorage.removeItem(UNSYNCED); } catch { lastPushedStorage = ''; markUnsynced(); } // retry on the next tick
 }
 
 // Download the account's saved localStorage and make this device's match it.
@@ -165,7 +165,7 @@ async function pushStorageToServer(opts = {}) {
 async function pullServerStorage(user) {
   cookieSyncUser = user;
   let res;
-  try { res = await API.getStorageSync(); } catch { return; } // offline: leave local storage alone, don't push
+  try { res = await API.getStorageSync(); } catch { markUnsynced(); return; } // offline: leave local storage alone, don't push
   if (res && res.data && typeof res.data === 'object') {
     replaceStorage(res.data);
     lastPushedStorage = JSON.stringify(readLiveStorage());
@@ -227,16 +227,19 @@ function showSyncConflictPopup(localCookies, serverSync) {
       </div>
     `;
     document.body.appendChild(overlay);
+    const box = overlay.querySelector('.modal');
+    SealDialog.animateIn(overlay, box);
+    const close = () => { overlay.style.pointerEvents = 'none'; SealDialog.animateOut(overlay, box, () => overlay.remove()); };
 
     overlay.querySelector('#sync-keep-local').addEventListener('click', async () => {
-      overlay.remove();
+      close();
       lastPushedSnapshot = ''; // force the next push through, since local is now authoritative
       await pushCookiesToServer();
       resolve();
     });
     overlay.querySelector('#sync-keep-remote').addEventListener('click', async () => {
       applyCookies(serverSync.data);
-      overlay.remove();
+      close();
       lastPushedSnapshot = JSON.stringify(serverSync.data);
       backupCookiesLocal(cookieSyncUser);
       resolve();
@@ -296,6 +299,40 @@ async function initServerCookieSync(user) {
   }
 }
 
+// ── OFFLINE SAVES ──────────────────────────────────────
+// If a game was played while the server couldn't be reached, this device may hold the newer
+// save. Ask before the play page replaces it with the account's copy.
+const UNSYNCED = 'seal_unsynced';   // "seal_" keys are never synced
+let playPage = false;
+function markUnsynced() { if (playPage) try { localStorage.setItem(UNSYNCED, cookieSyncUser); } catch {} }
+
+async function pullOrKeep(user) {
+  cookieSyncUser = user;
+  let keep = false;
+  if (localStorage.getItem(UNSYNCED) === user) {
+    let online = true;
+    try { await API.getStorageSync(); } catch { online = false; }
+    if (online) {
+      keep = await SealDialog.confirm('This device has progress that never reached your account (from playing offline). OK uploads this device’s saves. Cancel replaces them with your account’s saves.');
+      localStorage.removeItem(UNSYNCED);
+    }
+  }
+  if (keep) {
+    lastPushedSnapshot = '';
+    await pushCookiesToServer();
+    storageSyncReady = true;
+    lastPushedStorage = '';
+    await pushStorageToServer();
+    if (window.IDBSync) await window.IDBSync.pull(user, { keepLocal: true });
+    return;
+  }
+  await Promise.all([
+    pullServerCookies(user),
+    pullServerStorage(user),
+    window.IDBSync ? window.IDBSync.pull(user) : null   // IndexedDB saves (see idbSync.js)
+  ]);
+}
+
 // ── INIT ──────────────────────────────────────
 // Pass { replace: true } (the play page does) to always download the
 // account's cookies from the server and overwrite this device's, instead
@@ -313,13 +350,8 @@ function initCookieSync(opts = {}) {
     return Promise.resolve();
   }
 
-  const initial = opts.replace
-    ? Promise.all([
-        pullServerCookies(user),
-        pullServerStorage(user),
-        window.IDBSync ? window.IDBSync.pull(user) : null   // IndexedDB saves (see idbSync.js)
-      ])
-    : initServerCookieSync(user);
+  playPage = !!opts.replace;
+  const initial = opts.replace ? pullOrKeep(user) : initServerCookieSync(user);
   return initial.then(() => {
     setInterval(pushCookiesToServer, 3000);
     window.addEventListener('beforeunload', pushCookiesOnExit);

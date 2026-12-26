@@ -2,21 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
 
   <script src="/js/seal-log.js" data-capture-errors></script>
   <script src="/js/server-wake.js"></script>
-  <script src="https://screenlink.hostless.app/socket.io/socket.io.js"></script>
+  <script src="js/socket.io.js"></script>
   <script src="screenlink.js"></script>
   <style>
+    /* Home search -> proxy (":root:root:root:root" matches severe.css's specificity so the theme's input/shadow rules don't leak in) */
+    :root:root:root:root .home-search { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 560px;
+      margin: 0 auto 32px; padding: 7px 7px 7px 22px; background: var(--surface); border: 2px solid var(--border-2);
+      border-radius: 999px; box-shadow: 3px 3px 0 var(--sv-lilac); }
+    :root:root:root:root .home-search:focus-within { border-color: var(--sv-pink); }
+    :root:root:root:root .home-search .hs-icon { display: inline-flex; flex: none; color: var(--text-3); }
+    :root:root:root:root .home-search input,
+    :root:root:root:root .home-search input:focus,
+    :root:root:root:root .home-search input:focus-visible { flex: 1; min-width: 0; width: auto; height: auto; background: transparent;
+      border: 0; outline: 0; box-shadow: none; border-radius: 0; color: var(--text); font: inherit; font-size: 16px;
+      padding: 10px 4px 10px 0; text-align: left; }
+    :root:root:root:root .home-search .btn-cta,
+    :root:root:root:root .home-search .btn-cta:hover,
+    :root:root:root:root .home-search .btn-cta:active { flex: none; border-radius: 999px; cursor: pointer; box-shadow: none; transform: none; }
+    :root:root:root:root .home-search .btn-cta:hover { filter: brightness(1.06); }
+    :root:root:root:root .home-search .btn-cta:active { filter: brightness(.94); }
+    /* Rotating tip strip under the home search */
+    .tipbar { display: flex; align-items: center; gap: 6px; max-width: 620px; margin: -16px auto 28px; }
+    :root:root:root:root .tipbar button { background: transparent; border: 0; box-shadow: none; transform: none; color: var(--text-2); font: inherit; cursor: pointer; border-radius: 8px; }
+    :root:root:root:root .tipbar button:hover { color: var(--text); }
+    :root:root:root:root .tipbar .tip-nav { flex: none; padding: 6px 10px; font-size: 18px; line-height: 1; }
+    :root:root:root:root .tipbar .tip-text { flex: 1; min-width: 0; min-height: 3.2em; padding: 4px; font-size: 14px; line-height: 1.5; text-align: center; }
+    :root:root:root:root .tipbar .tip-text:disabled { cursor: default; opacity: 1; color: var(--text-2); }
+    .tip-text span { display: block; }
+    .tip-text span.roll { animation: tip-roll .35s ease-out; }
+    @keyframes tip-roll { from { opacity: 0; transform: translateY(70%) rotateX(-60deg); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .tip-text span.roll { animation: none; } }
     /* Discord community section */
     .community-card {
       display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: center;
@@ -45,6 +75,8 @@
       .community-widget { margin: 0 auto; }
     }
   </style>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -245,6 +277,16 @@
     <div class="hero-content">
       <h1 class="sv-welcome"><span class="sv-script">Welcome to</span><img class="sv-palm" src="/images/severe-logo.png" alt="" aria-hidden="true"><span class="sv-word">SEVERE</span></h1>
       <p class="sv-lede">Browser games, a handful of tools and a chat room. Made by hand by a few people, so expect the odd rough edge.</p>
+      <form class="home-search" id="home-search" role="search" autocomplete="off">
+        <span class="hs-icon"><i data-icon="search" data-size="18"></i></span>
+        <input type="text" id="home-search-input" placeholder="Search the web or enter a URL" aria-label="Search the web or enter a URL" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="submit" class="btn-cta">Go</button>
+      </form>
+      <div class="tipbar" id="tipbar" role="group" aria-label="Tips">
+        <button type="button" class="tip-nav" data-step="-1" aria-label="Previous tip">&lsaquo;</button>
+        <button type="button" class="tip-text"><span></span></button>
+        <button type="button" class="tip-nav" data-step="1" aria-label="Next tip">&rsaquo;</button>
+      </div>
       <a class="t7-spotlight-card hidden" id="t7-spotlight-card" href="1.html"></a>
       <div class="hero-cta">
         <a class="btn-cta" href="1.html"><i data-icon="gamepad-2" data-size="18"></i> Play games</a>
@@ -365,6 +407,15 @@
   <script src="js/tier7.js"></script>
   <script>initSealPage();</script>
   <script>
+    // Home search: send whatever was typed (URL or search terms) to the proxy, which opens it.
+    document.getElementById('home-search').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = document.getElementById('home-search-input').value.trim();
+      if (!v) return;
+      location.href = 'proxy.html?url=' + encodeURIComponent(v);
+    });
+  </script>
+  <script>
     // "Having an issue with a game?" popup: shown once per visitor (until they close it
     // or click the button). Skipped for this visit if another modal is already open.
     (function () {
@@ -384,6 +435,55 @@
         if (document.querySelector('.modal-overlay:not(.hidden)')) return; // don't stack on another modal
         overlay.classList.remove('hidden');
       }, 1500);
+    })();
+  </script>
+  <script>
+    // Rotating tips. q = open the command bar with that text typed, href = go to that page.
+    (function () {
+      var TIPS = [
+        { t: 'Press / or Ctrl/⌘+K to open the command bar on almost any page', q: '' },
+        { t: 'On a phone, swipe down from the top of a page to open the command bar', q: '' },
+        { t: 'Start with ? in the command bar to ask the AI', q: '?' },
+        { t: 'Start with > to jump to any page, like >shop', q: '>' },
+        { t: 'Start with : to see actions, like switching light and dark', q: ':' },
+        { t: 'Type yt lofi to search YouTube. w, gh, so and r work too', q: 'yt lofi' },
+        { t: 'The command bar does sums: try 2*(3+4)', q: '2*(3+4)' },
+        { t: 'Press Tab in the command bar to change modes', q: '' },
+        { t: 'Shift+Delete removes a recent search from the command bar', q: '' },
+        { t: 'Site not loading? Switch between Scramjet, Ultraviolet and GUST', q: ':engine' },
+        { t: 'Proxy slow? Pick a different server in the browser’s Settings', href: 'proxy.html' },
+        { t: 'You can change the proxy’s search engine in its Settings', href: 'proxy.html' },
+        { t: 'Cloak, at the top, reopens the site in an about:blank tab' },
+        { t: 'Back up your favorites, settings and game saves', href: 'backup.html' },
+        { t: 'Press ` to leave the site fast. Click to change the panic key', href: 'panic.html' },
+        { t: 'Type a game’s name in the command bar to play it', q: '' },
+        { t: 'Claim your daily Seals in the Shop', href: 'shop.html' },
+        { t: 'Collect badges and show one off on your profile', href: 'profile.html' },
+        { t: 'Want a new feature? Suggest it or upvote one on Ideas', href: 'suggestions.html' },
+        { t: 'Game acting up? Open a ticket on our Discord', href: 'https://discord.gg/EW4xtzz5en' }
+      ];
+      var bar = document.getElementById('tipbar'), btn = bar.querySelector('.tip-text'), out = btn.firstElementChild;
+      var i = Math.floor(Math.random() * TIPS.length);
+      function show(n) {
+        i = (n + TIPS.length) % TIPS.length;
+        var tip = TIPS[i];
+        out.textContent = tip.t;
+        btn.disabled = tip.q === undefined && !tip.href;
+        out.classList.remove('roll'); void out.offsetWidth; out.classList.add('roll');
+      }
+      btn.addEventListener('click', function () {
+        var tip = TIPS[i];
+        if (tip.href) { if (/^https/.test(tip.href)) window.open(tip.href, '_blank', 'noopener'); else location.href = tip.href; }
+        else if (window.SealCmdBar) SealCmdBar.open({ query: tip.q });
+      });
+      bar.querySelectorAll('.tip-nav').forEach(function (b) {
+        b.addEventListener('click', function () { show(i + Number(b.getAttribute('data-step'))); });
+      });
+      show(i);
+      var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setInterval(function () {
+        if (!still && !document.hidden && !bar.matches(':hover, :focus-within')) show(i + 1);
+      }, 5000);
     })();
   </script>
 </body>

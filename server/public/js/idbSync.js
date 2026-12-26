@@ -307,9 +307,10 @@
   }
 
   // ── pull (before the game loads) ───────────────────────────────
-  async function pullInner() {
+  async function pullInner(keepLocal) {
+    if (keepLocal) (await localNames()).forEach(n => dirty.add(n));   // this device's copies win
     const pending = loadPending();
-    const hasPending = pending.dirty.length || pending.removed.length;
+    const hasPending = keepLocal || pending.dirty.length || pending.removed.length;
     const stored = localStorage.getItem(lsKey('etag'));
     const snap = await fetchSnapshot(stored && !hasPending ? stored : null);
 
@@ -346,13 +347,13 @@
     if (ready && (dirty.size || removed.size)) schedule(0);
   }
 
-  async function pull(username) {
+  async function pull(username, opts = {}) {
     if (!SUPPORTED || !username || username === 'guest') return;
     user = username;
     aborted = false;
     try {
       await Promise.race([
-        pullInner(),
+        pullInner(opts.keepLocal),
         new Promise(resolve => setTimeout(() => { aborted = true; resolve(); }, PULL_DEADLINE_MS))
       ]);
       if (aborted) log('pull took too long — continuing without it');

@@ -1,0 +1,12 @@
+{
+  "name": "severe-site",
+  "private": true,
+  "type": "module",
+  "description": "Severe static site plus a local test server",
+  "scripts": {
+    "start": "node dev-server.mjs"
+  },
+  "dependencies": {
+    "@mercuryworkshop/wisp-js": "^0.5.4"
+  }
+}

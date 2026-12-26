@@ -3002,7 +3002,7 @@ input, textarea, select, .search-bar { transition: border-color .18s var(--ease)
 .sl-list-row .sl-list-sub { color: var(--text-3); font-size: 11px; margin-top: 2px; }
 .sl-card .granted-user-list { max-height: 220px; }
 
-/* ── Severity (Tier 7): theme takeover, event chips, chest, crown ───────────── */
+/* ── Severity (Tier 9): theme takeover, event chips, chest, crown ───────────── */
 /* A theme overrides the palette for light and dark alike (the html[data-site-theme] selector is more specific). */
 html[data-site-theme="halloween"] { --bg:#140a1c; --bg-2:#1b0f26; --bg-3:#25152f; --bg-4:#34203f; --surface:#1b0f26; --border:#3a2347; --border-2:#52306a; --text:#fff1e0; --text-2:#e5c9a8; --text-3:#c3a07c; --accent:#ff7a1a; --accent-2:#e86a0c; --accent-dim:#5c2a08; --accent-glow:rgba(255,122,26,0.3); --link:#ffb066; color-scheme: dark; }
 html[data-site-theme="christmas"] { --bg:#0e2217; --bg-2:#12301f; --bg-3:#183d28; --bg-4:#235336; --surface:#12301f; --border:#235336; --border-2:#2f6e47; --text:#f6fff8; --text-2:#cfe8d6; --text-3:#a5c9b0; --accent:#e0343b; --accent-2:#c5262d; --accent-dim:#5a1418; --accent-glow:rgba(224,52,59,0.3); --link:#ff9ea2; color-scheme: dark; }
@@ -3038,8 +3038,8 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
 .t7-spot-tag { font-size: 10px; letter-spacing: 0.14em; font-weight: 700; color: var(--accent); }
 .shop-price-was { opacity: 0.55; }
 .admin-tab[data-tab="t7"], .admin-group[data-group="t7"] { --tier-color: #ff6b9d; }
-/* ── Severity (Tier 7) name: yellow-to-blue neon with a soft pulsing glow ─────── */
-.tier7-name {
+/* ── Severity (Tier 9) name: yellow-to-blue neon with a soft pulsing glow ─────── */
+.tier9-name {
   --t7-a: #ca8a04; --t7-b: #1d4ed8;
   --t7-glow-a: rgba(234,179,8,0.45); --t7-glow-b: rgba(37,99,235,0.45);
   background: linear-gradient(90deg, var(--t7-a), var(--t7-b));
@@ -3050,12 +3050,12 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
   filter: drop-shadow(0 0 2px var(--t7-glow-a)) drop-shadow(0 0 6px var(--t7-glow-b));
   animation: t7-name-shift 5s ease-in-out infinite alternate, t7-name-glow 2.6s ease-in-out infinite alternate;
 }
-:root[data-theme="dark"] .tier7-name {
+:root[data-theme="dark"] .tier9-name {
   --t7-a: #fde047; --t7-b: #60a5fa;
   --t7-glow-a: rgba(253,224,71,0.75); --t7-glow-b: rgba(96,165,250,0.8);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tier7-name {
+  :root:not([data-theme="light"]) .tier9-name {
     --t7-a: #fde047; --t7-b: #60a5fa;
     --t7-glow-a: rgba(253,224,71,0.75); --t7-glow-b: rgba(96,165,250,0.8);
   }
@@ -3065,14 +3065,60 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
   from { filter: drop-shadow(0 0 2px var(--t7-glow-a)) drop-shadow(0 0 5px var(--t7-glow-b)); }
   to   { filter: drop-shadow(0 0 4px var(--t7-glow-a)) drop-shadow(0 0 12px var(--t7-glow-b)); }
 }
-@media (prefers-reduced-motion: reduce) { .tier7-name { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tier9-name { animation: none; } }
+/* Icons inside a Severity name (profile crown, leaderboard dot): the name's text is clear so the
+   gradient can show through, which also made currentColor clear and hid them. Give them a colour,
+   and on the profile header keep the crown out of the flow so the name stays centred. */
+.tier9-name svg { color: var(--t7-a); }
+.profile-name.tier9-name { position: relative; }
+.profile-name.tier9-name svg { position: absolute; top: 50%; margin: -9px 0 0 10px; }
 
-/* ── Goat tax: the "pay up" bar (see js/tier7.js) ── */
-.goat-tax-bar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10030;
-  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
-  padding: 10px 14px; background: #7c2d12; color: #fff; font-size: 0.9rem;
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+/* Administrator+ (Tier 7) name: warm orange, a step below Severity's neon. */
+.tier7-name { color: #c2570a !important; font-weight: 600; }
+:root[data-theme="dark"] .tier7-name { color: #ff9f43 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tier7-name { color: #ff9f43 !important; } }
+
+/* Goat (Tier 8) name: teal. */
+.tier8-name { color: #0f766e !important; font-weight: 600; }
+:root[data-theme="dark"] .tier8-name { color: #2dd4bf !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tier8-name { color: #2dd4bf !important; } }
+
+/* Admin name glow: every admin tier below Severity gets a soft glow in its own colour.
+   Deliberately plain next to Severity's animated gradient. */
+.tier1-name, .tier3-name, .tier4-name, .overseer-name, .tier6-name, .tier7-name, .tier8-name {
+  text-shadow: 0 0 6px rgba(128, 128, 128, 0.45);
+  text-shadow: 0 0 6px color-mix(in srgb, currentColor 45%, transparent);
 }
-.goat-tax-bar .goat-tax-pay { width: auto; padding: 6px 16px; }
-.goat-tax-err { color: #fecaca; font-size: 0.8rem; }
+:root[data-theme="dark"] .tier1-name, :root[data-theme="dark"] .tier3-name, :root[data-theme="dark"] .tier4-name,
+:root[data-theme="dark"] .overseer-name, :root[data-theme="dark"] .tier6-name, :root[data-theme="dark"] .tier7-name,
+:root[data-theme="dark"] .tier8-name {
+  text-shadow: 0 0 9px rgba(128, 128, 128, 0.6);
+  text-shadow: 0 0 9px color-mix(in srgb, currentColor 65%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tier1-name, :root:not([data-theme="light"]) .tier3-name, :root:not([data-theme="light"]) .tier4-name,
+  :root:not([data-theme="light"]) .overseer-name, :root:not([data-theme="light"]) .tier6-name, :root:not([data-theme="light"]) .tier7-name,
+  :root:not([data-theme="light"]) .tier8-name {
+    text-shadow: 0 0 9px rgba(128, 128, 128, 0.6);
+    text-shadow: 0 0 9px color-mix(in srgb, currentColor 65%, transparent);
+  }
+}
+
+.chat-unread-badge { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e5484d; color: #fff; font: 700 10px/16px system-ui, sans-serif; text-align: center; pointer-events: none; }
+
+/* Phones: keep the signed-in header on screen. */
+@media (max-width: 600px) {
+  .site-header { padding-left: 10px; padding-right: 10px; gap: 6px; }
+  .site-header .logo-text { display: none; }
+  .header-actions { min-width: 0; gap: 6px; }
+  .header-actions #user-label { display: none; }
+  .header-actions .user-chip { gap: 4px; }
+  .header-actions .settings-btn { font-size: 0; gap: 0; }
+  .header-actions .cloak-btn { font-size: 0 !important; gap: 0 !important; padding: 7px 9px !important; }
+}
+@media (max-width: 360px) {
+  .site-header { padding-left: 6px !important; padding-right: 6px !important; }
+  .header-actions, .header-actions .user-chip { gap: 2px !important; }
+  .header-actions .chip-btn { padding-left: 5px !important; padding-right: 5px !important; }
+  .header-actions .cloak-btn { padding: 6px !important; }
+}

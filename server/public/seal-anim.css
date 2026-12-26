@@ -1,0 +1,52 @@
+/* Severe: site-wide motion layer. Loaded after style.css / severe.css on every page.
+   Everything here is opacity/transform only, short, and switched off for prefers-reduced-motion.
+   The scroll-reveal classes (.sm-pre / .sm-in) are driven by seal-motion.js. */
+
+:root { --sm-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ── page-to-page transitions (Chromium/Safari cross-document view transitions; others just navigate) ── */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: sm-vt-out .2s var(--sm-ease) both; }
+  ::view-transition-new(root) { animation: sm-vt-in .38s var(--sm-ease) both; }
+}
+@keyframes sm-vt-out { to { opacity: 0; } }
+@keyframes sm-vt-in  { from { opacity: 0; transform: translateY(8px); } }
+
+/* ── scroll reveal: seal-motion.js hides a card until it nears the viewport, then it rises in once ── */
+.sm-pre { opacity: 0 !important; }
+.sm-in  { animation: sm-reveal .55s var(--sm-ease) var(--sm-d, 0s) backwards !important; }
+@keyframes sm-reveal { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* ── cards that had no hover/enter treatment (market, worlds) ── */
+.mkt-card, .wl-card { transition: transform .25s var(--sm-ease), box-shadow .25s var(--sm-ease), border-color .2s var(--sm-ease); }
+.mkt-card:hover, .wl-card:hover { transform: translateY(-3px); }
+
+/* ── nav dock: icons nudge on hover ── */
+.dock-item svg, .dock-item i, .dock-item img { transition: transform .25s var(--sm-ease); }
+.dock-item:hover svg, .dock-item:hover i, .dock-item:hover img { transform: translateY(-2px) scale(1.08); }
+
+/* ── links and form controls ease their colour changes (zero specificity so any component rule still wins) ── */
+:where(a) { transition: color .18s var(--sm-ease), opacity .18s var(--sm-ease); }
+:where(summary, label) { transition: color .18s var(--sm-ease); }
+
+/* ── browser page (proxy.html) ── */
+.tab.sm-enter { animation: sm-tab-in .24s var(--sm-ease) backwards; }
+@keyframes sm-tab-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+.tab-new svg { transition: transform .25s var(--sm-ease); }
+.tab-new:hover svg { transform: rotate(90deg); }
+.pframe.active { animation: sm-frame-in .22s var(--sm-ease) backwards; }
+@keyframes sm-frame-in { from { opacity: 0; } }
+.tb-btn svg { transition: transform .25s var(--sm-ease); }
+#b-reload:hover:not(:disabled) svg { transform: rotate(60deg); }
+.eng button { position: relative; }
+
+/* ── toasts / popups that were appearing instantly ── */
+.toast, .snackbar, [role="status"].toast { animation: sm-toast .32s var(--sm-ease) backwards; }
+@keyframes sm-toast { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-pre { opacity: 1 !important; }
+  .sm-in, .tab.sm-enter, .pframe.active, .toast, .snackbar { animation: none !important; }
+  .mkt-card:hover, .wl-card:hover { transform: none; }
+}

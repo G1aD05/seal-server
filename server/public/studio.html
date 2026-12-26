@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe — World Studio</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
@@ -126,6 +129,8 @@
     .ref b { color: var(--text); font-weight: 600; }
     .empty { padding: 30px 16px; color: var(--text-3); text-align: center; }
   </style>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
   <div class="bar">
@@ -563,9 +568,9 @@
   }
   $('save').onclick = save;
   $('play').onclick = function () { if (!S.id) return; var win = window.open('', '_blank'); save().then(function (ok) { if (ok && win) win.location = 'worlds.html?join=' + encodeURIComponent(S.id); else if (win) win.close(); }); };
-  $('tpl').onchange = function () {
+  $('tpl').onchange = async function () {
     var t = S.templates[$('tpl').value]; $('tpl').value = ''; if (!t) return;
-    if (!confirm('Replace this world’s layout with the “' + t.label + '” template? You can undo it.')) return;
+    if (!await SealDialog.confirm('Replace this world’s layout with the “' + t.label + '” template? You can undo it.')) return;
     var before = snapshot(); applyLayout({ ground: t.ground, spawn: t.spawn, obstacles: t.obstacles }); $('ground').value = S.ground; commit(before); fit();
   };
   $('snap').onchange = function () { draw(); };
@@ -581,8 +586,8 @@
     });
   }
   function deny() { document.body.innerHTML = '<div style="padding:40px;font:16px system-ui;color:#e6e8ee">The World Studio is for Tier 4 admins and above. <a style="color:#7db1ff" href="worlds.html">Back to Worlds</a></div>'; }
-  $('world').onchange = function () {
-    if ((S.dirty || SC.dirty) && !confirm('You have unsaved changes. Switch worlds anyway?')) { $('world').value = S.id; return; }
+  $('world').onchange = async function () {
+    if ((S.dirty || SC.dirty) && !await SealDialog.confirm('You have unsaved changes. Switch worlds anyway?')) { $('world').value = S.id; return; }
     S.dirty = false; SC.dirty = false; openWorld($('world').value);
   };
 
@@ -778,8 +783,8 @@
   };
   $('senabled').onchange = function () { var x = curScript(); if (!x) return; x.enabled = $('senabled').checked; sDirty(true); renderScripts(); };
   ['server', 'client'].forEach(function (side) { $('side-' + side).onclick = function () { var x = curScript(); if (!x || x.side === side) return; x.side = side; sDirty(true); renderScripts(); }; });
-  $('sdel').onclick = function () {
-    var x = curScript(); if (!x || !confirm('Delete ' + (x.isTpl ? 'the Storage item' : 'the script') + ' “' + x.name + '”?')) return;
+  $('sdel').onclick = async function () {
+    var x = curScript(); if (!x || !await SealDialog.confirm('Delete ' + (x.isTpl ? 'the Storage item' : 'the script') + ' “' + x.name + '”?')) return;
     if (x.isTpl) { SC.tpls.splice(SC.selT, 1); SC.selT = -1; sDirty(true); renderScripts(); return; }
     SC.list.splice(SC.sel, 1); SC.sel = Math.min(SC.sel, SC.list.length - 1); sDirty(true); renderScripts();
   };
@@ -1074,8 +1079,8 @@
   /* ---------- new world dialog ---------- */
   $('new').onclick = function () { $('nn').value = ''; $('nerr').textContent = ''; $('newdlg').classList.remove('hidden'); $('nn').focus(); };
   $('ncancel').onclick = function () { $('newdlg').classList.add('hidden'); };
-  function createWorld() {
-    if ((S.dirty || SC.dirty) && !confirm('You have unsaved changes. Create a new world anyway?')) return;
+  async function createWorld() {
+    if ((S.dirty || SC.dirty) && !await SealDialog.confirm('You have unsaved changes. Create a new world anyway?')) return;
     api('/api/worlds', { method: 'POST', body: JSON.stringify({ name: $('nn').value, template: $('nt').value }) })
       .then(function (w) { $('newdlg').classList.add('hidden'); S.dirty = false; SC.dirty = false; return loadList(w.id); })
       .catch(function (e) { $('nerr').textContent = e.message; });

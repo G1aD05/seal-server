@@ -2,19 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script src="/js/dialog.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   <title>Severe — Chat</title>
   <script src="seal-loader.js"></script>
   <script src="seal-motion.js" defer></script>
+  <script src="/seal-fx.js" defer></script>
+  <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chat.css">
   <link rel="stylesheet" href="severe.css">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
 
   <script src="/js/seal-log.js" data-capture-errors></script>
-  <script src="https://screenlink.hostless.app/socket.io/socket.io.js"></script>
+  <script src="js/socket.io.js"></script>
   <script src="screenlink.js"></script>
+  <link rel="stylesheet" href="/seal-anim.css">
+  <link rel="stylesheet" href="/seal-fx.css">
 </head>
 <body>
 
@@ -183,7 +189,7 @@
     <div class="header-logo">
       <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit">
         <span class="logo-mark"><img class="logo-img" src="/images/severe-logo.png" alt="" aria-hidden="true"></span>
-      <span class="logo-text">Severe</span>
+        <span class="logo-text">Severe</span>
       </a>
     </div>
     <div class="header-actions">
@@ -200,64 +206,111 @@
     </div>
   </header>
 
-  <!-- ===================== CHAT ===================== -->
-  <main class="chat-main">
-    <div class="chat-layout">
+  <!-- ===================== CHAT (Discord-style) ===================== -->
+  <main class="dc-app" id="dc-app">
 
-      <!-- Sidebar: public rooms + friends (a DM is just a private room
-           between two friends, so both live in the same list) -->
-      <aside class="chat-sidebar">
-        <section>
-          <div class="chat-side-head">
+    <!-- Server rail: Home + every server you're in + "add a server" -->
+    <nav class="dc-rail" id="dc-rail" aria-label="Servers">
+      <button type="button" class="dc-rail-btn dc-rail-home active" id="rail-home" title="Home" aria-label="Home">
+        <img src="/images/severe-logo.png" alt="" aria-hidden="true">
+        <span class="dc-badge hidden" id="rail-home-badge">0</span>
+      </button>
+      <div class="dc-rail-sep"></div>
+      <div class="dc-rail-list" id="rail-servers"></div>
+      <button type="button" class="dc-rail-btn dc-rail-add" id="rail-add" title="Add a server" aria-label="Add a server">
+        <i data-icon="plus" data-size="22"></i>
+      </button>
+    </nav>
+
+    <!-- Channel list. Home shows rooms + DMs; a server shows its channels. -->
+    <aside class="dc-side" id="dc-side">
+      <div id="side-home" class="dc-side-pane">
+        <div class="dc-side-head"><span class="dc-side-title">Severe Chat</span></div>
+        <div class="dc-side-scroll">
+          <div id="server-invites"></div>
+
+          <div class="dc-cat">
             <span>Rooms</span>
-            <button type="button" id="new-room-btn" class="chat-side-add hidden" title="Create a room">+</button>
+            <button type="button" id="new-room-btn" class="dc-cat-add hidden" title="Create a room" aria-label="Create a room"><i data-icon="plus" data-size="16"></i></button>
           </div>
           <div id="room-list"></div>
-        </section>
 
-        <section>
-          <div class="chat-side-head"><span>Friends</span></div>
-          <p class="chat-side-note" id="friends-signed-out">Sign in to add friends and send DMs.</p>
+          <div class="dc-cat"><span>Direct messages</span></div>
+          <p class="dc-side-note" id="friends-signed-out">Sign in to add friends and send DMs.</p>
           <div id="friends-signed-in" class="hidden">
-            <form class="friend-add-row" id="add-friend-form">
-              <input type="text" id="add-friend-input" placeholder="Add by username" maxlength="32" autocomplete="off">
-              <button type="submit" class="chat-side-add" title="Send friend request">+</button>
+            <form class="dc-friend-add" id="add-friend-form">
+              <input type="text" id="add-friend-input" placeholder="Add friend by username" maxlength="32" autocomplete="off">
+              <button type="submit" class="dc-mini-btn" title="Send friend request" aria-label="Send friend request"><i data-icon="user-plus" data-size="16"></i></button>
             </form>
-            <p class="chat-side-error hidden" id="friend-error"></p>
+            <p class="dc-side-error hidden" id="friend-error"></p>
             <div id="friend-requests"></div>
             <div id="friend-list"></div>
           </div>
-        </section>
-      </aside>
+        </div>
+      </div>
 
-      <section class="chat-panel">
-        <div class="chat-header">
-          <h1 class="page-title chat-page-title" id="chat-title"># General</h1>
-          <p class="page-sub" id="chat-sub">Everyone on the site sees this, live.</p>
+      <div id="side-server" class="dc-side-pane hidden">
+        <button type="button" class="dc-side-head dc-server-head" id="server-menu-btn" aria-haspopup="true" aria-expanded="false">
+          <span class="dc-side-title" id="server-name">Server</span>
+          <span class="dc-server-chev"><i data-icon="chevron-down" data-size="18"></i></span>
+        </button>
+        <div class="dc-menu hidden" id="server-menu" role="menu"></div>
+        <div class="dc-side-scroll">
+          <div class="dc-cat">
+            <span>Text channels</span>
+            <button type="button" id="new-channel-btn" class="dc-cat-add hidden" title="Create channel" aria-label="Create channel"><i data-icon="plus" data-size="16"></i></button>
+          </div>
+          <div id="channel-list"></div>
+        </div>
+      </div>
+
+      <div class="dc-userbar hidden" id="dc-userbar">
+        <a class="dc-userbar-who" id="userbar-link" href="profile.html">
+          <span class="dc-avatar dc-avatar-sm" id="userbar-avatar"></span>
+          <span class="dc-userbar-text">
+            <span class="dc-userbar-name" id="userbar-name"></span>
+            <span class="dc-userbar-status">Online</span>
+          </span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- The conversation -->
+    <section class="dc-main">
+      <header class="dc-chan-head">
+        <button type="button" class="dc-icon-btn dc-nav-toggle" id="nav-toggle" title="Channels" aria-label="Show channels"><i data-icon="menu" data-size="20"></i></button>
+        <span class="dc-chan-icon" id="chat-icon">#</span>
+        <h1 class="dc-chan-title" id="chat-title">General</h1>
+        <span class="dc-chan-sep" aria-hidden="true"></span>
+        <p class="dc-chan-topic" id="chat-sub">Everyone on the site sees this, live.</p>
+        <div class="dc-head-tools">
+          <button type="button" class="dc-icon-btn hidden" id="head-invite" title="Invite people" aria-label="Invite people"><i data-icon="user-plus" data-size="20"></i></button>
+          <button type="button" class="dc-icon-btn" id="chat-pinbar-toggle" title="Pinned messages" aria-label="Pinned messages" aria-expanded="false" aria-controls="chat-pinbar">
+            <i data-icon="pin" data-size="20"></i>
+            <span class="dc-badge dc-badge-sm hidden" id="pins-count">0</span>
+          </button>
+          <button type="button" class="dc-icon-btn active" id="members-toggle" title="Member list" aria-label="Member list" aria-pressed="true"><i data-icon="users" data-size="20"></i></button>
         </div>
 
-        <div class="chat-box">
-          <div class="chat-pinbar hidden" id="chat-pinbar">
-            <button type="button" class="chat-pinbar-toggle" id="chat-pinbar-toggle" aria-expanded="false" aria-controls="chat-pinlist">
-              <span class="pin-label"><i data-icon="pin" data-size="14"></i><span id="chat-pinbar-label"></span></span>
-              <span class="pin-preview" id="chat-pinbar-preview"></span>
-              <span class="pin-chevron"><i data-icon="chevron-up" data-size="14"></i></span>
-            </button>
-            <div class="chat-pinlist hidden" id="chat-pinlist"></div>
-          </div>
-          <div class="chat-messages" id="chat-messages">
-            <p class="chat-empty" id="chat-empty">No messages yet — say something.</p>
-          </div>
+        <!-- Pinned messages pop-over (opens from the pin button) -->
+        <div class="dc-pins hidden" id="chat-pinbar">
+          <div class="dc-pins-head">Pinned messages <span id="chat-pinbar-label"></span></div>
+          <div class="dc-pins-list" id="chat-pinlist"></div>
+        </div>
+      </header>
 
-          <button class="scroll-bottom-btn hidden" id="scroll-bottom-btn">↓ New messages</button>
-
-          <div class="chat-input-wrap">
-            <div class="typing-line idle" id="typing-line" aria-live="polite">
-              <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span id="typing-text"></span>
+      <div class="dc-body">
+        <div class="dc-chat">
+          <div class="dc-messages-wrap">
+            <div class="dc-messages chat-messages" id="chat-messages">
+              <div class="dc-welcome" id="chat-empty"></div>
             </div>
-            <div class="mention-autocomplete hidden" id="mention-autocomplete"></div>
-            <div class="gif-picker hidden" id="gif-picker" role="dialog" aria-label="Pick a GIF">
+            <button class="dc-jump hidden" id="scroll-bottom-btn" type="button">New messages <i data-icon="arrow-down" data-size="14"></i></button>
+          </div>
+
+          <div class="dc-composer">
+            <div class="mention-autocomplete dc-mentions hidden" id="mention-autocomplete"></div>
+            <div class="gif-picker dc-gif-picker hidden" id="gif-picker" role="dialog" aria-label="Pick a GIF">
               <input type="text" id="gif-search" placeholder="Search GIFs..." maxlength="60" autocomplete="off">
               <div class="gif-grid-wrap" id="gif-grid-wrap">
                 <div class="gif-grid" id="gif-grid"></div>
@@ -265,26 +318,39 @@
               </div>
               <div class="gif-credit" id="gif-credit"></div>
             </div>
-            <div class="chat-attach-preview hidden" id="chat-attach-preview">
+            <div id="reply-slot"></div>
+            <div class="dc-attach-preview hidden" id="chat-attach-preview">
               <img id="chat-attach-thumb" alt="Image to send">
               <span id="chat-attach-name"></span>
-              <button type="button" class="chat-delete" id="chat-attach-clear" title="Remove image"><i data-icon="x" data-size="16"></i></button>
+              <button type="button" class="dc-icon-btn" id="chat-attach-clear" title="Remove image" aria-label="Remove image"><i data-icon="x" data-size="16"></i></button>
             </div>
-            <form class="chat-input-row" id="chat-form">
-              <button type="button" class="chat-attach hidden" id="chat-attach" title="Attach an image or GIF" aria-label="Attach an image or GIF"><i data-icon="paperclip" data-size="18"></i></button>
-              <button type="button" class="chat-attach chat-gif-btn hidden" id="chat-gif-btn" title="Send a GIF" aria-label="Send a GIF">GIF</button>
+            <form class="dc-input-row" id="chat-form" autocomplete="off">
+              <button type="button" class="dc-input-btn hidden" id="chat-attach" title="Attach an image or GIF" aria-label="Attach an image or GIF"><i data-icon="plus" data-size="20"></i></button>
               <input type="file" id="chat-image-input" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden">
               <input type="text" id="chat-input" placeholder="Sign in to chat…" maxlength="500" autocomplete="off" disabled>
-              <button type="submit" class="btn-primary chat-send" id="chat-send" disabled>Send</button>
+              <button type="button" class="dc-input-btn dc-gif-btn hidden" id="chat-gif-btn" title="Send a GIF" aria-label="Send a GIF">GIF</button>
+              <button type="submit" class="dc-input-btn dc-send" id="chat-send" disabled title="Send" aria-label="Send"><i data-icon="send" data-size="18"></i></button>
             </form>
+            <div class="typing-line idle dc-typing" id="typing-line" aria-live="polite">
+              <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="typing-text"></span>
+            </div>
+            <p class="dc-error hidden" id="chat-error"></p>
+            <p class="t7-room-note dc-note hidden" id="t7-room-note"></p>
           </div>
-          <p class="form-error hidden" id="chat-error"></p>
-          <p class="t7-room-note hidden" id="t7-room-note"></p>
         </div>
-      </section>
 
-    </div>
+        <!-- Member list -->
+        <aside class="dc-members" id="dc-members" aria-label="Members">
+          <div id="member-list"></div>
+        </aside>
+      </div>
+    </section>
   </main>
+
+  <div class="dc-scrim hidden" id="dc-scrim"></div>
+  <div id="dc-popover-root"></div>
+  <div id="dc-modal-root"></div>
 
   <!-- ===================== NAV DOCK ===================== -->
   <nav class="dock">
@@ -296,7 +362,7 @@
       <span class="dock-icon"><i data-icon="gamepad-2" data-size="17"></i></span>
       <span class="dock-label">Games</span>
     </a>
-    <a href="tools.html" class="dock-item active">
+    <a href="tools.html" class="dock-item">
       <span class="dock-icon"><i data-icon="wrench" data-size="17"></i></span>
       <span class="dock-label">Tools</span>
     </a>
@@ -308,1083 +374,10 @@
 
   <script src="js/api.js"></script>
   <script src="js/cookieSync.js"></script>
+  <script src="js/chat-icons.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/main.js"></script>
   <script src="js/tier7.js"></script>
-  <script>
-    const AVATAR_COLORS = ['#45d6c8', '#ff8a5c', '#7ce8dd', '#f2b33d', '#4fa7e0', '#2ecb71'];
-    function colorFor(name) {
-      let h = 0;
-      for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-      return AVATAR_COLORS[h % AVATAR_COLORS.length];
-    }
-    function timeFor(ts) {
-      const d = new Date(ts);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function renderMessage(msg) {
-      $('chat-empty') && $('chat-empty').remove();
-
-      // Group consecutive messages from the same person (within 5 min)
-      // the way Discord does — no repeated avatar/name, just the text.
-      const messagesEl = $('chat-messages');
-      const prev = messagesEl.lastElementChild;
-      const grouped = !!(prev && prev.classList.contains('chat-msg') &&
-        prev.dataset.username === msg.username &&
-        (msg.ts - Number(prev.dataset.ts)) < 5 * 60 * 1000);
-
-      const row = document.createElement('div');
-      row.className = 'chat-msg' + (grouped ? ' chat-msg-grouped' : '');
-      row.dataset.id = msg.id;
-      row.dataset.username = msg.username;
-      row.dataset.ts = msg.ts;
-      MESSAGES.set(msg.id, msg);
-
-      const avatar = document.createElement('span');
-      avatar.className = 'chat-avatar';
-      applyAvatarVisual(avatar, msg.username, msg.avatarColor || colorFor(msg.username), msg.avatarImage, msg.avatarPosition, msg.ringImage);
-
-      const body = document.createElement('div');
-      body.className = 'chat-body';
-
-      const meta = document.createElement('div');
-      meta.className = 'chat-meta';
-
-      const name = document.createElement('a');
-      name.className = 'chat-username';
-      name.href = `profile.html?u=${encodeURIComponent(msg.username)}`;
-      name.style.textDecoration = 'none';
-      name.textContent = msg.username;
-      if (msg.isAdmin) name.classList.add('is-admin');
-      const msgTierClass = sealTierClassFor(msg);
-      if (msgTierClass) name.classList.add(msgTierClass);
-
-      meta.appendChild(name);
-
-      if (msg.title) {
-        const titleBadge = document.createElement('span');
-        titleBadge.className = 'chat-title-badge';
-        titleBadge.textContent = msg.title;
-        meta.appendChild(titleBadge);
-      }
-
-      if (msg.nowPlaying) {
-        const playingBadge = document.createElement('span');
-        playingBadge.className = 'chat-playing-badge';
-        playingBadge.appendChild(sealIconEl('gamepad-2', { size: 12 }));
-        playingBadge.appendChild(document.createTextNode(` ${msg.nowPlaying.gameName}`));
-        meta.appendChild(playingBadge);
-      }
-
-      const time = document.createElement('span');
-      time.className = 'chat-time';
-      time.textContent = timeFor(msg.ts);
-
-      meta.appendChild(time);
-
-      const pinFlag = document.createElement('span');
-      pinFlag.className = 'chat-pin-flag hidden';
-      pinFlag.innerHTML = sealIcon('pin', { size: 13 });
-      meta.appendChild(pinFlag);
-
-      if (CURRENT_USER && CURRENT_USER.isAdmin) {
-        const del = document.createElement('button');
-        del.className = 'chat-delete';
-        del.title = 'Delete message';
-        del.innerHTML = sealIcon('x', { size: 14 });
-        del.addEventListener('click', async () => {
-          try { await API.chatDelete(msg.id); } catch {}
-        });
-        meta.appendChild(del);
-      }
-
-      if (CURRENT_USER && msg.mentions && msg.mentions.some(m => m.toLowerCase() === (CURRENT_USER.username || '').toLowerCase())) {
-        row.classList.add('chat-mentions-me');
-      }
-
-      const text = document.createElement('p');
-      text.className = 'chat-text';
-      renderMessageText(text, msg.text, msg.mentions); // never innerHTML — mentions are wrapped as real DOM nodes, not string-substituted
-
-      body.appendChild(meta);
-      if (msg.replyTo) {
-        const quote = document.createElement('div');
-        quote.className = 'chat-reply-quote';
-        const who = document.createElement('strong');
-        who.textContent = '@' + msg.replyTo.username;
-        quote.appendChild(who);
-        quote.appendChild(document.createTextNode(' ' + (msg.replyTo.excerpt || '')));
-        quote.addEventListener('click', () => jumpToMessage(msg.replyTo.id));
-        body.appendChild(quote);
-      }
-      if (msg.text || !msg.imageUrl) body.appendChild(text);
-      if (msg.edited) {
-        const ed = document.createElement('span');
-        ed.className = 'chat-edited';
-        ed.textContent = '(edited)';
-        text.appendChild(document.createTextNode(' '));
-        text.appendChild(ed);
-      }
-      if (msg.imageUrl) {
-        const stick = isNearBottom();
-        const link = document.createElement('a');
-        link.href = msg.imageUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        const img = document.createElement('img');
-        img.className = 'chat-image';
-        img.loading = 'lazy';
-        img.alt = 'Image from ' + msg.username;
-        img.src = msg.imageUrl;
-        img.addEventListener('load', () => { if (stick) scrollToBottom(); });
-        link.appendChild(img);
-        body.appendChild(link);
-      }
-      renderGifLinks(body, msg.text, msg);
-      const reactionsEl = document.createElement('div');
-      reactionsEl.className = 'chat-reactions';
-      body.appendChild(reactionsEl);
-      paintReactions(reactionsEl, msg.id, msg.reactions);
-      if (CURRENT_USER) row.appendChild(buildActionBar(msg, row));
-      row.appendChild(avatar);
-      row.appendChild(body);
-      $('chat-messages').appendChild(row);
-      if (msg.pinned) { applyPinToRow(row, msg.pinned); renderPinBar(); }
-    }
-
-    // ── Reactions, replies, editing ───────────────────────────────
-    const REACTION_EMOJI = ['\uD83D\uDC4D', '\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDE2E', '\uD83D\uDE22', '\uD83D\uDD25'];
-    let REPLY_TO = null; // { id, username, excerpt }
-
-    // ── Pinned messages ───────────────────────────────────────────
-    // MESSAGES holds every message rendered in the open room; PINNED is the
-    // subset that's pinned. The server keeps pinned messages out of the history
-    // trim, so a pin is always in the history we load when a room opens.
-    const MESSAGES = new Map(); // id -> message
-    const PINNED = new Map();   // id -> message (pinned only)
-
-    function canPinHere() {
-      if (!CURRENT_USER) return false;
-      if (CHAT_ROOM.startsWith('dm:')) return true; // either person in a DM
-      if (CURRENT_USER.isAdmin) return true;
-      const room = CHAT_ROOMS.find(r => r.id === CHAT_ROOM);
-      return !!(room && room.createdBy && room.createdBy.toLowerCase() === (CURRENT_USER.username || '').toLowerCase());
-    }
-
-    function pinExcerpt(m) { return (m.text || (m.imageUrl ? '[image]' : '')).slice(0, 140); }
-
-    function jumpToMessage(id) {
-      const target = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
-      if (!target) return;
-      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      target.classList.add('chat-flash');
-      setTimeout(() => target.classList.remove('chat-flash'), 1200);
-    }
-
-    function togglePinList(open) {
-      const list = $('chat-pinlist'), btn = $('chat-pinbar-toggle');
-      const show = typeof open === 'boolean' ? open : list.classList.contains('hidden');
-      list.classList.toggle('hidden', !show);
-      btn.setAttribute('aria-expanded', show ? 'true' : 'false');
-    }
-
-    function applyPinToRow(row, pinned) {
-      row.classList.toggle('chat-msg-pinned', !!pinned);
-      const flag = row.querySelector('.chat-pin-flag');
-      if (flag) { flag.classList.toggle('hidden', !pinned); flag.title = pinned ? 'Pinned by ' + pinned.by : ''; }
-      const btn = row.querySelector('.chat-pin-btn');
-      if (btn) {
-        const t = pinned ? 'Unpin' : 'Pin';
-        btn.title = t; btn.setAttribute('aria-label', t); btn.classList.toggle('is-pinned', !!pinned);
-      }
-      const id = row.dataset.id, m = MESSAGES.get(id);
-      if (m) { m.pinned = pinned || null; if (pinned) PINNED.set(id, m); else PINNED.delete(id); }
-    }
-
-    function renderPinBar() {
-      const bar = $('chat-pinbar'), list = $('chat-pinlist');
-      const pins = [...PINNED.values()].sort((a, b) => ((b.pinned && b.pinned.at) || 0) - ((a.pinned && a.pinned.at) || 0));
-      list.textContent = '';
-      if (!pins.length) { bar.classList.add('hidden'); togglePinList(false); return; }
-      bar.classList.remove('hidden');
-      $('chat-pinbar-label').textContent = pins.length === 1 ? '1 pinned message' : pins.length + ' pinned messages';
-      $('chat-pinbar-preview').textContent = '@' + pins[0].username + ': ' + pinExcerpt(pins[0]);
-      pins.forEach(m => {
-        const item = document.createElement('div');
-        item.className = 'chat-pinitem';
-        const who = document.createElement('span'); who.className = 'pin-who'; who.textContent = '@' + m.username;
-        const txt = document.createElement('span'); txt.className = 'pin-text'; txt.textContent = pinExcerpt(m);
-        item.appendChild(who); item.appendChild(txt);
-        if (canPinHere()) {
-          const un = document.createElement('button');
-          un.type = 'button'; un.title = 'Unpin'; un.setAttribute('aria-label', 'Unpin'); un.innerHTML = sealIcon('x', { size: 14 });
-          un.addEventListener('click', e => { e.stopPropagation(); API.chatPin(m.id, false).catch(err => showChatError(err.message)); });
-          item.appendChild(un);
-        }
-        item.addEventListener('click', () => { togglePinList(false); jumpToMessage(m.id); });
-        list.appendChild(item);
-      });
-    }
-    $('chat-pinbar-toggle').addEventListener('click', () => togglePinList());
-
-    function paintReactions(el, id, reactions) {
-      el.textContent = '';
-      Object.entries(reactions || {}).forEach(([emoji, users]) => {
-        if (!users || !users.length) return;
-        const mine = !!CURRENT_USER && users.some(u => u.toLowerCase() === (CURRENT_USER.username || '').toLowerCase());
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'chat-reaction' + (mine ? ' mine' : '');
-        chip.title = users.join(', ');
-        chip.textContent = `${emoji} ${users.length}`;
-        chip.addEventListener('click', () => { if (CURRENT_USER) API.chatReact(id, emoji).catch(err => showChatError(err.message)); });
-        el.appendChild(chip);
-      });
-    }
-
-    function buildActionBar(msg, row) {
-      const bar = document.createElement('div');
-      bar.className = 'chat-actions' + (CURRENT_USER && CURRENT_USER.isAdmin ? ' beside-delete' : '');
-      const mk = (label, title, fn) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = sealIcon(label, { size: 16 });
-        b.addEventListener('click', fn);
-        bar.appendChild(b);
-        return b;
-      };
-      mk('reply', 'Reply', () => setReply(msg));
-      if (canPinHere()) {
-        const pb = mk('pin', msg.pinned ? 'Unpin' : 'Pin', () => {
-          API.chatPin(msg.id, !PINNED.has(msg.id)).catch(err => showChatError(err.message));
-        });
-        pb.classList.add('chat-pin-btn');
-        if (msg.pinned) pb.classList.add('is-pinned');
-      }
-      mk('smile-plus', 'React', e => {
-        const old = bar.querySelector('.chat-picker');
-        if (old) { old.remove(); return; }
-        const pick = document.createElement('div');
-        pick.className = 'chat-picker';
-        REACTION_EMOJI.forEach(em => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.textContent = em;
-          b.addEventListener('click', () => { pick.remove(); API.chatReact(msg.id, em).catch(err => showChatError(err.message)); });
-          pick.appendChild(b);
-        });
-        bar.appendChild(pick);
-      });
-      if (CURRENT_USER && msg.username.toLowerCase() !== (CURRENT_USER.username || '').toLowerCase()) {
-        mk('flag', 'Report', () => {
-          const old = bar.querySelector('.chat-picker');
-          if (old) { old.remove(); return; }
-          const pick = document.createElement('div');
-          pick.className = 'chat-picker chat-report-picker';
-          const head = document.createElement('div');
-          head.className = 'chat-report-head'; head.textContent = 'Report this message';
-          pick.appendChild(head);
-          [['spam', 'Spam'], ['harassment', 'Harassment or bullying'], ['inappropriate', 'Inappropriate content'], ['other', 'Something else']].forEach(([key, label]) => {
-            const b = document.createElement('button');
-            b.type = 'button'; b.textContent = label;
-            b.addEventListener('click', async () => {
-              pick.textContent = 'Sending\u2026';
-              try { await API.reportMessage(msg.id, key); pick.textContent = 'Thanks \u2014 a moderator will take a look.'; }
-              catch (err) { pick.textContent = err.message || 'Could not send the report.'; }
-              setTimeout(() => pick.remove(), 2500);
-            });
-            pick.appendChild(b);
-          });
-          bar.appendChild(pick);
-        });
-      }
-      if (CURRENT_USER && msg.username.toLowerCase() === (CURRENT_USER.username || '').toLowerCase() && Date.now() - msg.ts < 15 * 60 * 1000) {
-        mk('pencil', 'Edit', () => startEdit(msg, row));
-      }
-      return bar;
-    }
-
-    function setReply(msg) {
-      REPLY_TO = { id: msg.id, username: msg.username, excerpt: (msg.text || (msg.imageUrl ? '[image]' : '')).slice(0, 100) };
-      let bar = $('reply-bar');
-      if (!bar) {
-        bar = document.createElement('div');
-        bar.id = 'reply-bar';
-        bar.className = 'chat-reply-bar';
-        $('chat-form').parentNode.insertBefore(bar, $('chat-form'));
-      }
-      bar.textContent = '';
-      const label = document.createElement('span');
-      label.textContent = `Replying to @${REPLY_TO.username}: ${REPLY_TO.excerpt}`;
-      const x = document.createElement('button');
-      x.type = 'button'; x.innerHTML = sealIcon('x', { size: 14 }); x.title = 'Cancel reply'; x.setAttribute('aria-label', 'Cancel reply');
-      x.addEventListener('click', clearReply);
-      bar.appendChild(label); bar.appendChild(x);
-      bar.classList.remove('hidden');
-      $('chat-input').focus();
-    }
-    function clearReply() {
-      REPLY_TO = null;
-      const bar = $('reply-bar');
-      if (bar) bar.classList.add('hidden');
-    }
-
-    function startEdit(msg, row) {
-      const textEl = row.querySelector('.chat-text');
-      if (!textEl || row.querySelector('.chat-edit-box')) return;
-      const box = document.createElement('input');
-      box.type = 'text'; box.className = 'chat-edit-box'; box.maxLength = 500; box.value = msg.text || '';
-      textEl.classList.add('hidden');
-      textEl.parentNode.insertBefore(box, textEl);
-      box.focus();
-      const done = () => { box.remove(); textEl.classList.remove('hidden'); };
-      box.addEventListener('keydown', async e => {
-        if (e.key === 'Escape') return done();
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const next = box.value.trim();
-        if (next === (msg.text || '')) return done();
-        try { await API.chatEdit(msg.id, next); done(); } catch (err) { showChatError(err.message); }
-      });
-      box.addEventListener('blur', () => setTimeout(done, 150));
-    }
-
-    // ── GIF links → pictures ───────────────────────────────────────
-    // Links on well-known GIF hosts show right away. A .gif link from any
-    // other site gets a "Load GIF" button instead: loading it from a random
-    // server tells that server your IP address, so it takes a click.
-    const TRUSTED_GIF_HOSTS = [
-      /^(?:media\d*|i)\.giphy\.com$/, /^(?:media\d*|c)\.tenor\.com$/, /^i\.imgur\.com$/,
-      /^(?:cdn\.discordapp\.com|media\.discordapp\.net)$/
-    ];
-    function gifFromUrl(raw) {
-      let u;
-      try { u = new URL(raw); } catch { return null; }
-      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-      const host = u.hostname.toLowerCase();
-      // A pasted Giphy *page* link (giphy.com/gifs/funny-cat-AbC123) -> its picture
-      if (host === 'giphy.com' || host === 'www.giphy.com') {
-        const m = u.pathname.match(/^\/gifs\/(?:[^/]*-)?([A-Za-z0-9]+)\/?$/);
-        return m ? { src: `https://media.giphy.com/media/${m[1]}/giphy.gif`, trusted: true, host: 'giphy.com' } : null;
-      }
-      if (!/\.gif$/i.test(u.pathname)) return null;
-      const trusted = TRUSTED_GIF_HOSTS.some(re => re.test(host));
-      if (u.protocol === 'http:') { if (!trusted) return null; u.protocol = 'https:'; } // http images would be blocked on an https site
-      return { src: u.href, trusted, host };
-    }
-    function findGifLinks(text) {
-      const found = [], seen = new Set();
-      (String(text || '').match(/https?:\/\/[^\s<>"']+/g) || []).forEach(raw => {
-        const g = gifFromUrl(raw.replace(/[.,!?)\]]+$/, ''));
-        if (g && !seen.has(g.src) && found.length < 3) { seen.add(g.src); found.push(g); }
-      });
-      return found;
-    }
-    function buildGifImage(src, who, onFail) {
-      const stick = isNearBottom();
-      const link = document.createElement('a');
-      link.href = src;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      const img = document.createElement('img');
-      img.className = 'chat-image chat-gif';
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.referrerPolicy = 'no-referrer';
-      img.alt = 'GIF from ' + who;
-      img.addEventListener('load', () => { if (stick) scrollToBottom(); });
-      img.addEventListener('error', () => { link.remove(); if (onFail) onFail(); });
-      img.src = src;
-      link.appendChild(img);
-      return link;
-    }
-    function renderGifLinks(body, text, msg) {
-      const gifs = findGifLinks(text);
-      if (!gifs.length) return;
-      const textEl = body.querySelector('.chat-text');
-      // A message that is *just* a GIF link shows only the GIF, like Discord.
-      const onlyLink = !!textEl && /^https?:\/\/\S+$/.test(String(text).trim());
-      if (onlyLink && gifs.length === 1) textEl.classList.add('hidden');
-      const restore = () => textEl && textEl.classList.remove('hidden');
-      gifs.forEach(g => {
-        if (g.trusted) { body.appendChild(buildGifImage(g.src, msg.username, restore)); return; }
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'chat-gif-load';
-        btn.appendChild(sealIconEl('play', { size: 12 }));
-        btn.appendChild(document.createTextNode(' Load GIF from ' + g.host));
-        btn.addEventListener('click', () => { btn.replaceWith(buildGifImage(g.src, msg.username, restore)); });
-        body.appendChild(btn);
-      });
-    }
-
-    // Splits on @word tokens and only wraps the ones the server actually
-    // validated as real usernames (msg.mentions) in a highlighted span —
-    // everything else, including unmatched "@" text, stays plain text
-    // nodes. Never uses innerHTML, so message content can't inject markup.
-    function renderMessageText(container, text, mentions) {
-      container.textContent = '';
-      if (!mentions || !mentions.length) {
-        container.textContent = text;
-        return;
-      }
-      const mentionSet = new Set(mentions.map(m => m.toLowerCase()));
-      const parts = text.split(/(@[a-zA-Z0-9_]{1,32})/g);
-      parts.forEach(part => {
-        if (part.startsWith('@') && mentionSet.has(part.slice(1).toLowerCase())) {
-          const span = document.createElement('span');
-          span.className = 'chat-mention';
-          span.textContent = part;
-          container.appendChild(span);
-        } else if (part) {
-          container.appendChild(document.createTextNode(part));
-        }
-      });
-    }
-
-    function scrollToBottom() {
-      const el = $('chat-messages');
-      el.scrollTop = el.scrollHeight;
-    }
-
-    function isNearBottom() {
-      const el = $('chat-messages');
-      return el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    }
-
-    $('chat-messages').addEventListener('scroll', () => {
-      if (isNearBottom()) $('scroll-bottom-btn').classList.add('hidden');
-    });
-    $('scroll-bottom-btn').addEventListener('click', () => {
-      scrollToBottom();
-      $('scroll-bottom-btn').classList.add('hidden');
-    });
-
-    function removeMessage(id) {
-      const el = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
-      if (el) el.remove();
-      MESSAGES.delete(id);
-      if (PINNED.delete(id)) renderPinBar();
-    }
-
-    function setChatEnabled(enabled) {
-      CHAT_ENABLED = enabled;
-      const locked = enabled && roomFrozenForMe();
-      $('chat-input').disabled = !enabled || locked;
-      $('chat-send').disabled = !enabled || locked;
-      $('chat-input').placeholder = locked ? 'This room is frozen' : (enabled ? 'Say something…' : 'Sign in to chat…');
-    }
-
-    // Slow Mode / Chat Freeze (Severity). The server enforces both; this just tells people why.
-    let CHAT_ENABLED = false;
-    let ROOMS_LOADED_AT = Date.now();
-    function roomRule() {
-      const r = CHAT_ROOMS.find(x => x.id === CHAT_ROOM);
-      return r ? { slow: r.slowSeconds || 0, frozenUntil: r.frozenFor ? ROOMS_LOADED_AT + r.frozenFor : 0 } : { slow: 0, frozenUntil: 0 };
-    }
-    function roomFrozenForMe() {
-      const staff = !!(CURRENT_USER && CURRENT_USER.isTier3);
-      return !staff && !CHAT_ROOM.startsWith('dm:') && roomRule().frozenUntil > Date.now();
-    }
-    function updateRoomNote() {
-      const el = $('t7-room-note');
-      if (!el) return;
-      const rule = CHAT_ROOM.startsWith('dm:') ? { slow: 0, frozenUntil: 0 } : roomRule();
-      const frozen = rule.frozenUntil > Date.now();
-      const bits = [];
-      if (frozen) bits.push('This room is frozen for about ' + Math.max(1, Math.ceil((rule.frozenUntil - Date.now()) / 60000)) + ' more minute(s).');
-      if (rule.slow) bits.push('Slow mode: one message every ' + rule.slow + ' seconds.');
-      el.textContent = bits.join(' ');
-      el.classList.toggle('hidden', !bits.length);
-      setChatEnabled(CHAT_ENABLED);
-    }
-    window.addEventListener('t7-room-mode', async () => { await loadRooms(); });
-    setInterval(updateRoomNote, 15000);
-
-    // ── rooms + DMs ──────────────────────────────────────────────
-    // A DM is just a private room between two friends (its id comes from
-    // the server), so opening one is the same operation as opening a
-    // public room — only the title and the server-side access rules differ.
-    let CHAT_ROOM = 'general';
-    let CHAT_ROOMS = [];
-    let CHAT_FRIENDS = { friends: [], incoming: [], outgoing: [] };
-    let chatStream = null;
-    let chatOpenToken = 0;
-
-    function resetMessages() {
-      const el = $('chat-messages');
-      el.textContent = '';
-      const empty = document.createElement('p');
-      empty.className = 'chat-empty';
-      empty.id = 'chat-empty';
-      empty.textContent = 'No messages yet \u2014 say something.';
-      el.appendChild(empty);
-      $('scroll-bottom-btn').classList.add('hidden');
-      MESSAGES.clear();
-      PINNED.clear();
-      renderPinBar();
-    }
-
-    function currentDmFriend() {
-      return CHAT_FRIENDS.friends.find(f => f.dmRoomId === CHAT_ROOM) || null;
-    }
-
-    function updateChatHeader() {
-      const title = $('chat-title'), sub = $('chat-sub');
-      if (CHAT_ROOM.startsWith('dm:')) {
-        const me = ((CURRENT_USER && CURRENT_USER.username) || '').toLowerCase();
-        const other = CHAT_ROOM.slice(3).split(':').find(u => u !== me) || 'someone';
-        const friend = currentDmFriend();
-        title.textContent = '@ ' + (friend ? friend.username : other);
-        sub.textContent = friend
-          ? 'Only you and ' + friend.username + ' can see this.'
-          : 'You\u2019re no longer friends \u2014 you can read this thread but not send messages.';
-      } else {
-        const room = CHAT_ROOMS.find(r => r.id === CHAT_ROOM);
-        title.textContent = '# ' + (room ? room.name : 'General');
-        sub.textContent = 'Everyone on the site sees this, live.';
-      }
-    }
-
-    async function openRoom(roomId) {
-      const token = ++chatOpenToken;
-      CHAT_ROOM = roomId;
-      if (chatStream) { chatStream.close(); chatStream = null; }
-      stopMyTyping();
-      clearTypingUsers();
-      resetMessages();
-      updateChatHeader();
-      renderRoomList();
-      renderFriends();
-      $('chat-error').classList.add('hidden');
-
-      try {
-        const history = await API.chatHistory(roomId);
-        if (token !== chatOpenToken) return; // switched away while loading
-        history.forEach(renderMessage);
-        scrollToBottom();
-      } catch (err) {
-        if (token !== chatOpenToken) return;
-        // e.g. a room that was deleted, or a DM that isn't yours — fall back to General.
-        if (roomId !== 'general') return openRoom('general');
-      }
-      if (token !== chatOpenToken) return;
-      subscribeChat(roomId);
-    }
-
-    function subscribeChat(roomId) {
-      const es = new EventSource('/api/chat/stream?room=' + encodeURIComponent(roomId));
-      chatStream = es;
-      es.addEventListener('typing', e => {
-        const { username, typing } = JSON.parse(e.data);
-        setTypingUser(username, typing);
-      });
-      es.addEventListener('message', e => {
-        const msg = JSON.parse(e.data);
-        if (msg.roomId !== CHAT_ROOM) return;
-        setTypingUser(msg.username, false); // they sent it, so they're done typing
-        const wasAtBottom = isNearBottom();
-        renderMessage(msg);
-        if (wasAtBottom) scrollToBottom();
-        else $('scroll-bottom-btn').classList.remove('hidden');
-      });
-      es.addEventListener('delete', e => {
-        const { id } = JSON.parse(e.data);
-        removeMessage(id);
-      });
-      es.addEventListener('reaction', e => {
-        const { id, reactions } = JSON.parse(e.data);
-        const el = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"] .chat-reactions`);
-        if (el) paintReactions(el, id, reactions);
-      });
-      es.addEventListener('pin', e => {
-        const { id, pinned } = JSON.parse(e.data);
-        const row = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
-        if (!row) return;
-        applyPinToRow(row, pinned);
-        renderPinBar();
-      });
-      es.addEventListener('edit', e => {
-        const { id, text, mentions } = JSON.parse(e.data);
-        const known = MESSAGES.get(id);
-        if (known) { known.text = text; known.mentions = mentions; if (PINNED.has(id)) renderPinBar(); }
-        const row = $('chat-messages').querySelector(`[data-id="${CSS.escape(id)}"]`);
-        const t = row && row.querySelector('.chat-text');
-        if (!t) return;
-        t.textContent = '';
-        renderMessageText(t, text, mentions);
-        t.appendChild(document.createTextNode(' '));
-        const ed = document.createElement('span'); ed.className = 'chat-edited'; ed.textContent = '(edited)';
-        t.appendChild(ed);
-      });
-      es.addEventListener('room-deleted', async () => {
-        await loadRooms();
-        openRoom('general');
-      });
-    }
-
-    function tierNameClass(u) { return sealTierClassFor(u); }
-
-    function sideItem({ prefix, label, active, onClick, onRemove, removeTitle, labelClass }) {
-      const row = document.createElement('div');
-      row.className = 'chat-side-item' + (active ? ' active' : '');
-      const p = document.createElement('span');
-      p.className = 'side-prefix';
-      p.textContent = prefix;
-      const l = document.createElement('span');
-      l.className = 'side-label' + (labelClass ? ' ' + labelClass : '');
-      l.textContent = label;
-      row.appendChild(p);
-      row.appendChild(l);
-      if (onRemove) {
-        const x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'side-x';
-        x.title = removeTitle;
-        x.innerHTML = sealIcon('x', { size: 14 });
-        x.addEventListener('click', e => { e.stopPropagation(); onRemove(); });
-        row.appendChild(x);
-      }
-      row.addEventListener('click', onClick);
-      return row;
-    }
-
-    function renderRoomList() {
-      const list = $('room-list');
-      list.textContent = '';
-      const me = ((CURRENT_USER && CURRENT_USER.username) || '').toLowerCase();
-      CHAT_ROOMS.forEach(room => {
-        const canDelete = room.id !== 'general' && CURRENT_USER &&
-          (CURRENT_USER.isAdmin || (room.createdBy && room.createdBy.toLowerCase() === me));
-        list.appendChild(sideItem({
-          prefix: '#',
-          label: room.name,
-          active: room.id === CHAT_ROOM,
-          onClick: () => openRoom(room.id),
-          onRemove: canDelete ? () => deleteRoom(room) : null,
-          removeTitle: 'Delete room'
-        }));
-      });
-    }
-
-    function renderFriends() {
-      const signedIn = !!(CURRENT_USER && CURRENT_USER.username);
-      $('friends-signed-out').classList.toggle('hidden', signedIn);
-      $('friends-signed-in').classList.toggle('hidden', !signedIn);
-      $('new-room-btn').classList.toggle('hidden', !signedIn);
-      if (!signedIn) return;
-
-      const reqBox = $('friend-requests');
-      reqBox.textContent = '';
-      CHAT_FRIENDS.incoming.forEach(u => {
-        const row = document.createElement('div');
-        row.className = 'friend-request-row';
-        const label = document.createElement('span');
-        label.className = 'side-label ' + tierNameClass(u);
-        label.textContent = u.username;
-        const yes = document.createElement('button');
-        yes.className = 'accept'; yes.type = 'button'; yes.title = 'Accept'; yes.innerHTML = sealIcon('check', { size: 15, stroke: 2.25 });
-        yes.addEventListener('click', () => friendAction(() => API.acceptFriend(u.username)));
-        const no = document.createElement('button');
-        no.className = 'decline'; no.type = 'button'; no.title = 'Decline'; no.innerHTML = sealIcon('x', { size: 15, stroke: 2.25 });
-        no.addEventListener('click', () => friendAction(() => API.declineFriend(u.username)));
-        row.appendChild(label); row.appendChild(yes); row.appendChild(no);
-        reqBox.appendChild(row);
-      });
-      CHAT_FRIENDS.outgoing.forEach(u => {
-        const row = document.createElement('div');
-        row.className = 'friend-request-row pending';
-        const label = document.createElement('span');
-        label.className = 'side-label';
-        label.textContent = u.username + ' \u2014 pending';
-        row.appendChild(label);
-        reqBox.appendChild(row);
-      });
-
-      const list = $('friend-list');
-      list.textContent = '';
-      if (!CHAT_FRIENDS.friends.length && !CHAT_FRIENDS.incoming.length && !CHAT_FRIENDS.outgoing.length) {
-        const note = document.createElement('p');
-        note.className = 'chat-side-note';
-        note.textContent = 'No friends yet \u2014 add someone by username.';
-        list.appendChild(note);
-      }
-      CHAT_FRIENDS.friends.forEach(f => {
-        list.appendChild(sideItem({
-          prefix: '@',
-          label: f.username,
-          labelClass: tierNameClass(f),
-          active: f.dmRoomId === CHAT_ROOM,
-          onClick: () => openRoom(f.dmRoomId),
-          onRemove: () => removeFriend(f),
-          removeTitle: 'Remove friend'
-        }));
-      });
-    }
-
-    async function loadRooms() {
-      try { CHAT_ROOMS = await API.getChatRooms(); } catch { return; }
-      ROOMS_LOADED_AT = Date.now();
-      renderRoomList();
-      updateChatHeader();
-      updateRoomNote();
-    }
-
-    async function loadFriends() {
-      if (!(CURRENT_USER && CURRENT_USER.username)) {
-        CHAT_FRIENDS = { friends: [], incoming: [], outgoing: [] };
-        renderFriends();
-        return;
-      }
-      try { CHAT_FRIENDS = await API.getFriends(); } catch { return; }
-      renderFriends();
-      updateChatHeader();
-    }
-
-    function showFriendError(msg) {
-      const el = $('friend-error');
-      el.textContent = msg;
-      el.classList.toggle('hidden', !msg);
-    }
-
-    // Runs a friend-related API call, then refreshes the list; any
-    // server error (e.g. "You already sent them a request.") is shown
-    // under the add-friend box instead of failing silently.
-    async function friendAction(fn) {
-      showFriendError('');
-      try { await fn(); } catch (err) { showFriendError(err.message); }
-      await loadFriends();
-    }
-
-    async function removeFriend(f) {
-      if (!confirm('Remove ' + f.username + ' from your friends?')) return;
-      await friendAction(() => API.removeFriend(f.username));
-    }
-
-    async function deleteRoom(room) {
-      if (!confirm('Delete #' + room.name + ' and all its messages?')) return;
-      try {
-        await API.deleteChatRoom(room.id);
-        await loadRooms();
-        if (CHAT_ROOM === room.id) openRoom('general');
-      } catch (err) { alert(err.message); }
-    }
-
-    $('new-room-btn').addEventListener('click', async () => {
-      const name = prompt('Name your new room:');
-      if (!name || !name.trim()) return;
-      try {
-        const room = await API.createChatRoom(name.trim());
-        await loadRooms();
-        openRoom(room.id);
-      } catch (err) { alert(err.message); }
-    });
-
-    $('add-friend-form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const input = $('add-friend-input');
-      const name = input.value.trim();
-      if (!name) return;
-      await friendAction(async () => { await API.sendFriendRequest(name); input.value = ''; });
-    });
-
-    // ── GIF picker ─────────────────────────────────────────────────
-    let GIF_ENABLED = null;          // null = not asked yet
-    let GIF_QUERY = '';
-    let GIF_NEXT = null;
-    let GIF_BUSY = false;
-    let GIF_REQ = 0;
-    let GIF_TIMER = null;
-
-    async function initGifPicker(signedIn) {
-      if (GIF_ENABLED === null) {
-        try {
-          const st = await API.gifStatus();
-          GIF_ENABLED = !!st.enabled;
-          $('gif-credit').textContent = st.provider === 'giphy' ? 'Powered by GIPHY' : st.provider === 'tenor' ? 'Powered by Tenor' : '';
-        } catch { GIF_ENABLED = false; }
-      }
-      const show = !!(signedIn && GIF_ENABLED);
-      $('chat-gif-btn').classList.toggle('hidden', !show);
-      if (!show) closeGifPicker();
-    }
-    function gifStatusText(msg) { $('gif-status').textContent = msg || ''; }
-    function closeGifPicker() { $('gif-picker').classList.add('hidden'); }
-    function openGifPicker() {
-      $('gif-picker').classList.remove('hidden');
-      $('gif-search').focus();
-      if (!$('gif-grid').children.length) loadGifs(true);
-    }
-    async function loadGifs(reset) {
-      if (GIF_BUSY && !reset) return;
-      const req = ++GIF_REQ;
-      GIF_BUSY = true;
-      if (reset) { $('gif-grid').textContent = ''; GIF_NEXT = null; $('gif-grid-wrap').scrollTop = 0; }
-      gifStatusText('Loading\u2026');
-      try {
-        const out = await API.gifSearch(GIF_QUERY, reset ? '' : GIF_NEXT);
-        if (req !== GIF_REQ) return; // a newer search replaced this one
-        out.results.forEach(g => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'gif-item';
-          b.title = g.title || 'GIF';
-          const im = document.createElement('img');
-          im.src = g.preview;
-          im.alt = g.title || 'GIF';
-          im.loading = 'lazy';
-          im.referrerPolicy = 'no-referrer';
-          if (g.w && g.h) im.style.aspectRatio = g.w + ' / ' + g.h;
-          b.appendChild(im);
-          b.addEventListener('click', () => sendGif(g.url));
-          $('gif-grid').appendChild(b);
-        });
-        GIF_NEXT = out.next;
-        gifStatusText($('gif-grid').children.length ? (GIF_NEXT ? '' : 'That\u2019s everything.') : 'No GIFs found.');
-      } catch (err) {
-        if (req === GIF_REQ) gifStatusText(err.message || 'Couldn\u2019t load GIFs.');
-      } finally {
-        if (req === GIF_REQ) GIF_BUSY = false;
-      }
-    }
-    async function sendGif(url) {
-      $('chat-error').classList.add('hidden');
-      try { await API.chatSend(url, CHAT_ROOM); }
-      catch (err) { showChatError(err.message); }
-      closeGifPicker();
-    }
-    $('chat-gif-btn').addEventListener('click', () => {
-      if ($('gif-picker').classList.contains('hidden')) openGifPicker(); else closeGifPicker();
-    });
-    $('gif-search').addEventListener('input', e => {
-      clearTimeout(GIF_TIMER);
-      GIF_TIMER = setTimeout(() => { GIF_QUERY = e.target.value.trim(); loadGifs(true); }, 350);
-    });
-    $('gif-grid-wrap').addEventListener('scroll', e => {
-      const el = e.target;
-      if (GIF_NEXT && !GIF_BUSY && el.scrollTop + el.clientHeight >= el.scrollHeight - 80) loadGifs(false);
-    });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGifPicker(); });
-    document.addEventListener('mousedown', e => {
-      if (!$('gif-picker').classList.contains('hidden') && !e.target.closest('#gif-picker, #chat-gif-btn')) closeGifPicker();
-    });
-
-    // ── image / GIF attachments (Image Perms) ─────────────────────
-    const MAX_CHAT_IMAGE_BYTES = 8 * 1024 * 1024;
-    const CHAT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-    let PENDING_IMAGE = null;
-    let PENDING_IMAGE_URL = null;
-
-    function showChatError(msg) {
-      $('chat-error').textContent = msg;
-      $('chat-error').classList.remove('hidden');
-    }
-    function clearPendingImage() {
-      PENDING_IMAGE = null;
-      if (PENDING_IMAGE_URL) URL.revokeObjectURL(PENDING_IMAGE_URL);
-      PENDING_IMAGE_URL = null;
-      $('chat-image-input').value = '';
-      $('chat-attach-preview').classList.add('hidden');
-    }
-    function setPendingImage(file) {
-      if (!file) return;
-      if (!CHAT_IMAGE_TYPES.includes(file.type)) return showChatError('Please choose a PNG, JPG, GIF, or WEBP image.');
-      if (file.size > MAX_CHAT_IMAGE_BYTES) return showChatError('Images are limited to 8MB.');
-      $('chat-error').classList.add('hidden');
-      clearPendingImage();
-      PENDING_IMAGE = file;
-      PENDING_IMAGE_URL = URL.createObjectURL(file);
-      $('chat-attach-thumb').src = PENDING_IMAGE_URL;
-      $('chat-attach-name').textContent = file.name;
-      $('chat-attach-preview').classList.remove('hidden');
-    }
-    $('chat-attach').addEventListener('click', () => $('chat-image-input').click());
-    $('chat-image-input').addEventListener('change', e => setPendingImage(e.target.files[0]));
-    $('chat-attach-clear').addEventListener('click', clearPendingImage);
-    // Pasting an image into the box attaches it too (only if permitted).
-    $('chat-input').addEventListener('paste', e => {
-      if ($('chat-attach').classList.contains('hidden')) return;
-      const item = Array.from(e.clipboardData && e.clipboardData.items || []).find(i => i.kind === 'file' && CHAT_IMAGE_TYPES.includes(i.type));
-      if (item) { e.preventDefault(); setPendingImage(item.getAsFile()); }
-    });
-
-    $('chat-form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const input = $('chat-input');
-      const text = input.value.trim();
-      if (!text && !PENDING_IMAGE) return;
-      $('chat-error').classList.add('hidden');
-      hideMentionAutocomplete();
-      const sendBtn = $('chat-send');
-      sendBtn.disabled = true;
-      try {
-        let imageUrl = null;
-        if (PENDING_IMAGE) imageUrl = await API.chatUploadImage(PENDING_IMAGE);
-        await API.chatSend(text, CHAT_ROOM, imageUrl, REPLY_TO && REPLY_TO.id);
-        input.value = '';
-        clearPendingImage();
-        clearReply();
-      } catch (err) {
-        showChatError(err.message);
-      } finally {
-        sendBtn.disabled = false;
-      }
-    });
-
-    // ── Typing indicators ──────────────────────────────────────────
-    // Sending: while the box has text we tell the server "still typing" at
-    // most every TYPING_SEND_EVERY_MS, and send a "stopped" when it's emptied,
-    // sent, or the room changes. Receiving: each person shows as typing for
-    // TYPING_EXPIRE_MS after their last ping, so a missed "stopped" can't leave
-    // a stuck indicator.
-    const TYPING_SEND_EVERY_MS = 3000;
-    const TYPING_EXPIRE_MS = 5000;
-    const typingUsers = new Map();   // lowercase username -> { name, timer }
-    let typingSentAt = 0;
-    let typingSentRoom = null;
-
-    function myUsername() {
-      return ((CURRENT_USER && (CURRENT_USER.username || CURRENT_USER.user)) || '').toLowerCase();
-    }
-
-    function renderTypingLine() {
-      const line = $('typing-line');
-      const names = Array.from(typingUsers.values()).map(t => t.name);
-      const text = $('typing-text');
-      text.textContent = '';
-      if (!names.length) { line.classList.add('idle'); return; }
-      const bold = n => { const b = document.createElement('strong'); b.textContent = n; return b; };
-      const plain = t => document.createTextNode(t);
-      if (names.length === 1) {
-        text.append(bold(names[0]), plain(' is typing\u2026'));
-      } else if (names.length === 2) {
-        text.append(bold(names[0]), plain(' and '), bold(names[1]), plain(' are typing\u2026'));
-      } else if (names.length === 3) {
-        text.append(bold(names[0]), plain(', '), bold(names[1]), plain(' and '), bold(names[2]), plain(' are typing\u2026'));
-      } else {
-        text.append(plain('Several people are typing\u2026'));
-      }
-      line.classList.remove('idle');
-    }
-
-    function setTypingUser(username, typing) {
-      if (!username) return;
-      const key = username.toLowerCase();
-      if (key === myUsername()) return;
-      const existing = typingUsers.get(key);
-      if (existing) clearTimeout(existing.timer);
-      if (!typing) { typingUsers.delete(key); renderTypingLine(); return; }
-      const timer = setTimeout(() => { typingUsers.delete(key); renderTypingLine(); }, TYPING_EXPIRE_MS);
-      typingUsers.set(key, { name: username, timer });
-      renderTypingLine();
-    }
-
-    function clearTypingUsers() {
-      typingUsers.forEach(t => clearTimeout(t.timer));
-      typingUsers.clear();
-      renderTypingLine();
-    }
-
-    function stopMyTyping() {
-      if (typingSentRoom) API.chatTyping(typingSentRoom, false).catch(() => {});
-      typingSentRoom = null;
-      typingSentAt = 0;
-    }
-
-    $('chat-input').addEventListener('input', () => {
-      if (!myUsername()) return;
-      if (!$('chat-input').value.trim()) { stopMyTyping(); return; }
-      const now = Date.now();
-      if (typingSentRoom === CHAT_ROOM && now - typingSentAt < TYPING_SEND_EVERY_MS) return;
-      typingSentAt = now;
-      typingSentRoom = CHAT_ROOM;
-      API.chatTyping(CHAT_ROOM, true).catch(() => {});
-    });
-    // submitting clears the box without firing "input"; the server also
-    // clears us when the message goes out, but reset our own throttle too
-    $('chat-form').addEventListener('submit', () => { typingSentRoom = null; typingSentAt = 0; });
-    $('chat-input').addEventListener('blur', () => { if (!$('chat-input').value.trim()) stopMyTyping(); });
-    window.addEventListener('pagehide', () => {
-      if (typingSentRoom) { try { navigator.sendBeacon('/api/chat/typing', new Blob([JSON.stringify({ room: typingSentRoom, typing: false })], { type: 'application/json' })); } catch {} }
-    });
-
-    // ── @mention autocomplete — suggests people currently online, since
-    // they're the ones actually likely to see a mention notification and
-    // it avoids exposing the full account list to every chat user.
-    let mentionCandidates = [];
-
-    $('chat-input').addEventListener('input', async () => {
-      const input = $('chat-input');
-      const beforeCursor = input.value.slice(0, input.selectionStart);
-      const match = beforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
-      if (!match) { hideMentionAutocomplete(); return; }
-      const query = match[1].toLowerCase();
-      try {
-        const online = await API.onlineUsers();
-        mentionCandidates = online.filter(u => u.toLowerCase().startsWith(query)).slice(0, 6);
-        if (!mentionCandidates.length) { hideMentionAutocomplete(); return; }
-        showMentionAutocomplete(mentionCandidates);
-      } catch { hideMentionAutocomplete(); }
-    });
-
-    $('chat-input').addEventListener('keydown', e => {
-      if (e.key === 'Escape') hideMentionAutocomplete();
-    });
-
-    document.addEventListener('click', e => {
-      if (e.target !== $('chat-input') && !$('mention-autocomplete').contains(e.target)) hideMentionAutocomplete();
-    });
-
-    function showMentionAutocomplete(candidates) {
-      const dd = $('mention-autocomplete');
-      dd.innerHTML = '';
-      candidates.forEach(u => {
-        const el = document.createElement('div');
-        el.className = 'mention-option';
-        el.textContent = u;
-        el.addEventListener('click', () => insertMention(u));
-        dd.appendChild(el);
-      });
-      dd.classList.remove('hidden');
-    }
-
-    function hideMentionAutocomplete() {
-      $('mention-autocomplete').classList.add('hidden');
-    }
-
-    function insertMention(username) {
-      const input = $('chat-input');
-      const cursor = input.selectionStart;
-      const before = input.value.slice(0, cursor).replace(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/, m => (m[0] === ' ' ? ' ' : '') + `@${username} `);
-      const after = input.value.slice(cursor);
-      input.value = before + after;
-      hideMentionAutocomplete();
-      input.focus();
-      input.setSelectionRange(before.length, before.length);
-    }
-
-    document.addEventListener('seal:user-ready', async e => {
-      const signedIn = !!(e.detail && (e.detail.username || e.detail.user));
-      setChatEnabled(signedIn);
-      $('chat-attach').classList.toggle('hidden', !(signedIn && e.detail.canPostImages));
-      await initGifPicker(signedIn);
-      if (!(signedIn && e.detail.canPostImages)) clearPendingImage();
-      await loadFriends();
-      // Signed out (or switched accounts) while sitting in a DM: that
-      // thread isn't theirs anymore, so go back to General.
-      if (CHAT_ROOM.startsWith('dm:') && !signedIn) openRoom('general');
-    });
-
-    (async function initChatPage() {
-      await initSealPage();
-      await loadRooms();
-      await loadFriends();
-      // chat.html?room=<id> lets a pop-up deep-link straight into a DM or
-      // room; openRoom() already falls back to General if it isn't valid.
-      await openRoom(new URLSearchParams(location.search).get('room') || 'general');
-      // Friend requests and new rooms arrive from other people, so keep
-      // the sidebar fresh without needing a reload.
-      setInterval(() => { loadRooms(); loadFriends(); }, 30000);
-    })();
-  </script>
+  <script src="js/chat-app.js"></script>
 </body>
 </html>

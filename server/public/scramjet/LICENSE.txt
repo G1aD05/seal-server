@@ -1,0 +1,4 @@
+Scramjet (@mercuryworkshop/scramjet 2.1.0) and @mercuryworkshop/scramjet-controller 0.1.0 are licensed AGPL-3.0-only.
+Source: https://github.com/MercuryWorkshop/scramjet
+libcurl.js / @mercuryworkshop/libcurl-transport: see https://github.com/ading2210/libcurl.js (LGPL/GPL components inside the bundle).
+These files are served unmodified from this folder (scramjet/, controller/, libcurl/, sw.js).

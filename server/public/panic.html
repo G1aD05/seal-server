@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <script>try{var t=localStorage.getItem('seal-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+  <title>Severe — Panic key</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="severe.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32x32.png">
+  <style>
+    main.bk { max-width: 560px; margin: 0 auto; padding: 48px 20px; line-height: 1.6; }
+    .bk p { color: var(--text-2); margin: 10px 0; }
+    .bk-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0; }
+    .bk-actions > * { cursor: pointer; width: auto; }
+    .bk input[type="file"] { display: none; }
+    .bk-actions > * { display: inline-flex; align-items: center; margin: 0; }
+    :root:root:root:root .bk input[type="url"] { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 13px 20px; background: var(--surface); border: 2px solid var(--border-2); border-radius: 999px; color: var(--text); font: 15px var(--font-display); box-shadow: 3px 3px 0 var(--sv-lilac); outline: none; }
+    :root:root:root:root .bk input[type="url"]:focus { border-color: var(--sv-pink); }
+    .bk #status { color: var(--text); min-height: 1.6em; }
+  </style>
+  <link rel="stylesheet" href="/seal-fx.css">
+  <script src="/seal-fx.js" defer></script>
+</head>
+<body>
+  <main class="bk">
+    <p><a href="index.html">← Home</a></p>
+    <h1>Panic key.</h1>
+    <p>One keypress swaps this site for another page. The Back button won’t bring it back.</p>
+    <p>Key: <strong id="key"></strong></p>
+    <div class="bk-actions">
+      <button type="button" class="btn-primary" id="change">Change key</button>
+      <button type="button" class="btn-ghost" id="off">Turn off</button>
+    </div>
+    <label for="url">Page to go to</label>
+    <input type="url" id="url" spellcheck="false">
+    <p id="status" role="status"></p>
+    <p>It doesn’t fire while you type that character into a text box. It also can’t see keys pressed inside a game hosted on another website, so click outside the game first. The setting stays on this device.</p>
+  </main>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var cfg = { key: '`', url: 'https://www.google.com/' }, recording = false;
+      try { cfg = JSON.parse(localStorage.getItem('seal_panic')) || cfg; } catch (e) {}
+      function draw() { $('key').textContent = recording ? 'press any key (Esc cancels)' : cfg.key || 'off'; }
+      function save() {
+        try { localStorage.setItem('seal_panic', JSON.stringify(cfg)); $('status').textContent = 'Saved.'; }
+        catch (e) { $('status').textContent = 'Your browser blocked saving.'; }
+      }
+      $('url').value = cfg.url;
+      $('url').onchange = function () {
+        var u = this.value.trim();
+        if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+        try { cfg.url = new URL(u).href; } catch (e) { $('status').textContent = 'That isn’t a web address.'; return; }
+        this.value = cfg.url; save();
+      };
+      $('change').onclick = function () { recording = true; this.blur(); draw(); };
+      $('off').onclick = function () { recording = false; cfg.key = ''; save(); draw(); };
+      addEventListener('keydown', function (e) {
+        if (!recording) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (/^(Control|Shift|Alt|Meta|Tab|CapsLock)$/.test(e.key)) return;
+        recording = false;
+        if (e.key === '/') $('status').textContent = '/ already opens the command bar.';
+        else if (e.key !== 'Escape') { cfg.key = e.key; save(); }
+        draw();
+      }, true);
+      draw();
+    })();
+  </script>
+  <script src="js/cmdbar.js" defer></script>
+</body>
+</html>

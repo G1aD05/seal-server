@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seal analytics</title>
+<style>
+  :root { color-scheme: dark; --bg:#14101c; --card:#1f1a2b; --line:#372f4a; --text:#f2eefa; --dim:#a69dbb; --bar:#f49bc8; }
+  :root[data-theme="light"] { color-scheme: light; --bg:#faf7fc; --card:#fff; --line:#e3dcec; --text:#1d1729; --dim:#655d77; --bar:#c2478a; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+  main { max-width:960px; margin:auto; padding:24px 16px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  a { color:var(--bar); } h1 { margin:0; font-size:24px; } h2 { font-size:15px; margin:0 0 12px; }
+  select { font:inherit; padding:6px 10px; border-radius:8px; background:var(--card); color:var(--text); border:1px solid var(--line); }
+  section, .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; overflow-x:auto; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+  .stat b { display:block; font-size:26px; } .stat span, .dim { color:var(--dim); font-size:13px; }
+  .chart { display:flex; align-items:flex-end; gap:2px; height:120px; }
+  .chart i { flex:1; background:var(--bar); border-radius:3px 3px 0 0; min-height:1px; }
+  .ends { display:flex; justify-content:space-between; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th:not(:first-child), td:not(:first-child) { text-align:right; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><a href="/">← Back to Seal</a><h1>Analytics</h1></div>
+    <select id="days" aria-label="Time range">
+      <option value="1">Today</option><option value="7" selected>Last 7 days</option>
+      <option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+    </select>
+  </header>
+  <p class="dim">Signed-in accounts only. Days and hours are UTC. Refreshes every minute.</p>
+  <p id="msg" role="status">Loading…</p>
+  <div id="out"></div>
+</main>
+<script>
+  try { if (localStorage.getItem('seal-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const time = s => s >= 3600 ? (s / 3600).toFixed(1) + ' h' : Math.round(s / 60) + ' min';
+  function chart(title, rows, value, label, fmt = v => v) {
+    const max = Math.max(1, ...rows.map(value));
+    return `<section><h2>${title}</h2><div class="chart">${rows.map(r =>
+      `<i style="height:${value(r) / max * 100}%" title="${label(r)}: ${fmt(value(r))}"></i>`).join('')}</div>
+      <div class="ends dim"><span>${label(rows[0])}</span><span>highest ${fmt(Math.max(0, ...rows.map(value)))}</span><span>${label(rows[rows.length - 1])}</span></div></section>`;
+  }
+  const table = (title, head, rows) => `<section><h2>${title}</h2>${rows.length
+    ? `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
+    : '<p class="dim">Nothing yet.</p>'}</section>`;
+
+  async function load() {
+    try {
+      const res = await fetch('/api/admin/analytics?days=' + $('days').value, { credentials: 'same-origin' });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not load analytics.');
+      const sum = k => d.daily.reduce((n, r) => n + r[k], 0);
+      const stat = (n, t) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`;
+      $('msg').textContent = '';
+      $('out').innerHTML = `<div class="stats">
+          ${stat(d.online.length, 'online now')}${stat(d.uniqueUsers, 'different users')}
+          ${stat(Math.max(0, ...d.daily.map(r => r.peak)), 'most online at once')}${stat(time(sum('seconds')), 'play time')}
+          ${stat(sum('plays'), 'game plays')}${stat(sum('signups'), 'new accounts')}
+        </div>
+        <section><h2>Online now</h2>${d.online.map(esc).join(', ') || '<span class="dim">No one.</span>'}</section>
+        ${chart('Users per day', d.daily, r => r.users, r => r.date)}
+        ${chart('Play time per day', d.daily, r => r.seconds, r => r.date, time)}
+        ${chart('Busiest hours (most online at once)', d.hours.map((v, h) => ({ v, h })), r => r.v, r => r.h + ':00')}
+        ${table('Games', ['Game', 'Play time', 'Plays', 'Players', 'Average per play'],
+          d.games.map(g => [g.name, time(g.seconds), g.plays, g.players, time(g.plays ? g.seconds / g.plays : 0)]))}
+        ${table('Top players', ['Player', 'Play time'], d.topPlayers.map(p => [p.name, time(p.seconds)]))}`;
+    } catch (err) {
+      $('msg').textContent = err.message;
+      $('out').innerHTML = '';
+    }
+  }
+  $('days').addEventListener('change', load);
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+</script>
+</body>
+</html>

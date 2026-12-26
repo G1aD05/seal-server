@@ -14,6 +14,8 @@ let CURRENT_USER = null; // { username, isAdmin } | null
 // (authorIsTier3/authorIsTier1/authorIsTier2).
 function sealTierClassFor(obj) {
   if (!obj) return '';
+  if (obj.isTier9 || obj.authorIsTier9) return 'tier9-name';
+  if (obj.isTier8 || obj.authorIsTier8) return 'tier8-name';
   if (obj.isTier7 || obj.authorIsTier7) return 'tier7-name';
   if (obj.isTier6 || obj.authorIsTier6) return 'tier6-name';
   if (obj.isOverseer || obj.authorIsOverseer) return 'overseer-name';
@@ -81,7 +83,7 @@ async function refreshUI() {
     $('user-info').classList.remove('hidden');
     $('auth-btn').classList.add('hidden');
     $('user-label').textContent = user;
-    $('user-label').classList.remove('tier7-name', 'tier6-name', 'overseer-name', 'tier4-name', 'tier3-name', 'tier1-name', 'tier2-name');
+    $('user-label').classList.remove('tier9-name', 'tier8-name', 'tier7-name', 'tier6-name', 'overseer-name', 'tier4-name', 'tier3-name', 'tier1-name', 'tier2-name');
     const tierClass = sealTierClassFor(CURRENT_USER);
     if (tierClass) $('user-label').classList.add(tierClass);
     applyAvatarVisual($('user-avatar'), user, CURRENT_USER.avatarColor, CURRENT_USER.avatarImage, CURRENT_USER.avatarPosition, CURRENT_USER.ringImage);
@@ -269,6 +271,11 @@ function ensureProfileNavLink() {
   shopLink.className = 'dock-item' + (location.pathname.endsWith('shop.html') ? ' active' : '');
   shopLink.innerHTML = `<span class="dock-icon">${sealIcon('shopping-bag', { size: 17 })}</span><span class="dock-label">Shop</span>`;
 
+  const offlineLink = document.createElement('a');
+  offlineLink.href = 'storage.html';
+  offlineLink.className = 'dock-item' + (/\/storage(\.html)?$/.test(location.pathname) ? ' active' : '');
+  offlineLink.innerHTML = `<span class="dock-icon">${sealIcon('download', { size: 17 })}</span><span class="dock-label">Offline</span>`;
+
   const profileLink = document.createElement('a');
   profileLink.className = 'dock-item' + (location.pathname.endsWith('profile.html') ? ' active' : '');
   profileLink.innerHTML = `<span class="dock-icon">${sealIcon('user', { size: 17 })}</span><span class="dock-label">Profile</span>`;
@@ -279,18 +286,14 @@ function ensureProfileNavLink() {
   ideasLink.className = 'dock-item' + (location.pathname.endsWith('suggestions.html') ? ' active' : '');
   ideasLink.innerHTML = `<span class="dock-icon">${sealIcon('sparkles', { size: 17 })}</span><span class="dock-label">Ideas</span>`;
 
-  const worldsLink = document.createElement('a');
-  worldsLink.href = 'worlds.html';
-  worldsLink.className = 'dock-item' + (location.pathname.endsWith('worlds.html') ? ' active' : '');
-  worldsLink.innerHTML = `<span class="dock-icon">${sealIcon('rocket', { size: 17 })}</span><span class="dock-label">Worlds</span>`;
-  const aiLink = document.createElement('a');
-  aiLink.href = 'ai.html';
-  aiLink.className = 'dock-item' + (location.pathname.endsWith('ai.html') ? ' active' : '');
-  aiLink.innerHTML = `<span class="dock-icon">${sealIcon('bot', { size: 17 })}</span><span class="dock-label">AI</span>`;
-  dock.appendChild(worldsLink);
-  dock.appendChild(aiLink);
+  const chatLink = document.createElement('a');
+  chatLink.href = 'chat.html';
+  chatLink.className = 'dock-item' + (location.pathname.endsWith('chat.html') ? ' active' : '');
+  chatLink.innerHTML = `<span class="dock-icon">${sealIcon('message-square', { size: 17 })}</span><span class="dock-label">Chat</span>`;
+  dock.appendChild(chatLink);
   dock.appendChild(shopLink);
   dock.appendChild(ideasLink);
+  dock.appendChild(offlineLink);
   dock.appendChild(profileLink);
   dock.dataset.hasProfileLink = '1';
 }
@@ -358,8 +361,9 @@ const ADMIN_GROUPS = [
   { id: 't4', name: 'Tier 4',   sub: 'Senior admin',              color: '#c77dff', access: u => !!u.isTier4 },
   { id: 'ov', name: 'Overseer', sub: 'Site-wide controls',        color: '#ffd166', access: u => !!u.isOverseer },
   { id: 't6', name: 'Frontman', sub: 'Owner controls',            color: '#22c55e', access: u => !!u.isTier6 },
-  { id: 't7', name: 'Severity', sub: 'Events, moderation & roles', color: '#ff6b9d', access: u => !!u.isTier7 },
-  { id: 'g8', name: 'Goat', sub: 'Poll veto, market seizure, tax & chat', color: '#f59e0b', access: u => !!u.isTier8 }
+  { id: 't7', name: 'Administrator+', sub: 'Frontman roles & School-safe',         color: '#ff9f43', access: u => !!u.isTier7 },
+  { id: 't8', name: 'Goat', sub: 'Stock market',                   color: '#2dd4bf', access: u => !!u.isTier8 },
+  { id: 't9', name: 'Severity', sub: 'Events, moderation & more', color: '#ff6b9d', access: u => !!u.isTier9 }
 ];
 // Order here = order inside each group. `kw` are extra search words.
 const ADMIN_SECTIONS = [
@@ -384,25 +388,23 @@ const ADMIN_SECTIONS = [
   { re: /^frontman\W+tier 4/i,      g: 't6', kw: 'grant revoke admin promote senior' },
   { re: /^frontman\W+overseers/i,   g: 't6', kw: 'grant revoke admin promote owner' },
   { re: /^frontman\W+chat monitor/i, g: 't6', kw: 'messages dm read view rooms conversations' },
-  { re: /^severity\W+frontman access/i, g: 't7', kw: 'grant revoke temporary frontman expire hours promote' },
-  { re: /^severity\W+treasure chest/i,   g: 't7', kw: 'event chest click first seals win drop' },
-  { re: /^severity\W+trivia/i,           g: 't7', kw: 'event question answer chat first correct win quiz' },
-  { re: /^severity\W+market crash/i,     g: 't7', kw: 'event stocks prices boom crash cheaper pricier' },
-  { re: /^severity\W+shop sale/i,        g: 't7', kw: 'event discount percent off items' },
-  { re: /^severity\W+bounty/i,           g: 't7', kw: 'event reward catch player hunt' },
-  { re: /^severity\W+crown/i,            g: 't7', kw: 'event badge name effect player' },
-  { re: /^severity\W+theme takeover/i,   g: 't7', kw: 'event reskin halloween christmas holiday colors' },
-  { re: /^severity\W+shadow mute/i,      g: 't7', kw: 'moderation mute hidden messages' },
-  { re: /^severity\W+slow mode/i,        g: 't7', kw: 'moderation chat cooldown freeze room disable messaging' },
-  { re: /^severity\W+signup lock/i,      g: 't7', kw: 'moderation registration new accounts pause' },
-  { re: /^severity\W+ghost mode/i,       g: 't7', kw: 'hide online list invisible' },
-  { re: /^severity\W+scheduled events/i, g: 't7', kw: 'schedule seal rain lucky hour recurring time' },
-  { re: /^severity\W+game spotlight/i,   g: 't7', kw: 'feature homepage game bonus seals playing' },
-  { re: /^severity\W+recent events/i,    g: 't7', kw: 'history log' },
-  { re: /^goat\W+veto polls/i,        g: 'g8', kw: 'poll veto cancel overseer vote' },
-  { re: /^goat\W+take shares/i,       g: 'g8', kw: 'stock market shares net worth seize confiscate remove portfolio' },
-  { re: /^goat\W+tax/i,               g: 'g8', kw: 'tax fine debt owe pay seals money games chat locked' },
-  { re: /^goat\W+revoke chat/i,       g: 'g8', kw: 'chat revoke restore mute messages talk' },
+  { re: /^administrator\W+frontman access/i, g: 't7', kw: 'grant revoke temporary frontman expire hours promote' },
+  { re: /^administrator\W+school-safe/i,      g: 't7', kw: 'school safe filter profanity swear words block chat usernames lockdown' },
+  { re: /^severity\W+treasure chest/i,   g: 't9', kw: 'event chest click first seals win drop' },
+  { re: /^severity\W+trivia/i,           g: 't9', kw: 'event question answer chat first correct win quiz' },
+  { re: /^goat\W+market crash/i,         g: 't8', kw: 'event stocks prices boom crash cheaper pricier' },
+  { re: /^goat\W+stock market/i,         g: 't8', kw: 'set price freeze pause volatility swing shares stocks' },
+  { re: /^severity\W+shop sale/i,        g: 't9', kw: 'event discount percent off items' },
+  { re: /^severity\W+bounty/i,           g: 't9', kw: 'event reward catch player hunt' },
+  { re: /^severity\W+crown/i,            g: 't9', kw: 'event badge name effect player' },
+  { re: /^severity\W+theme takeover/i,   g: 't9', kw: 'event reskin halloween christmas holiday colors' },
+  { re: /^severity\W+shadow mute/i,      g: 't9', kw: 'moderation mute hidden messages' },
+  { re: /^severity\W+slow mode/i,        g: 't9', kw: 'moderation chat cooldown freeze room disable messaging' },
+  { re: /^severity\W+signup lock/i,      g: 't9', kw: 'moderation registration new accounts pause' },
+  { re: /^severity\W+ghost mode/i,       g: 't9', kw: 'hide online list invisible' },
+  { re: /^severity\W+scheduled events/i, g: 't9', kw: 'schedule seal rain lucky hour recurring time' },
+  { re: /^severity\W+game spotlight/i,   g: 't9', kw: 'feature homepage game bonus seals playing' },
+  { re: /^severity\W+recent events/i,    g: 't9', kw: 'history log' },
   { re: /^data backup/i,          g: 't6', kw: 'restore download json save database db' },
   { re: /^export full site/i,     g: 't6', kw: 'zip migrate download host database db' }
 ];
@@ -526,7 +528,7 @@ function organizeAdminPanel() {
     ch.items.forEach(el => sec.appendChild(el));
     // The group header already says "Overseer", so drop the repeated prefix.
     const label = sec.querySelector('.field-label');
-    if (label) label.textContent = ch.title.replace(/^(overseer|severity)\W+/i, '');
+    if (label) label.textContent = ch.title.replace(/^(overseer|administrator|goat|severity)\W+/i, '');
     const body = ensureAdminGroup(gid).querySelector('.admin-group-body');
     body.appendChild(sec);
     // keep config order inside the group
@@ -608,9 +610,16 @@ function openAdmin() {
     if (CURRENT_USER.isOverseer) setupOverseerTools();
     if (CURRENT_USER.isTier6) setupFrontmanTools();
     if (CURRENT_USER.isTier7 && window.Tier7Admin) Tier7Admin.setup();
-    if (CURRENT_USER.isTier8 && window.GoatAdmin) GoatAdmin.setup();
   }
   organizeAdminPanel();
+  if (isT3 && !$('admin-analytics-link')) {
+    const link = document.createElement('a');
+    link.id = 'admin-analytics-link';
+    link.href = '/analytics.html';
+    link.textContent = 'Open analytics →';
+    link.style.cssText = 'display:inline-block;margin:0 0 12px;color:inherit;font-weight:600;';
+    $('admin-groups').before(link);
+  }
   $('admin-overlay').classList.remove('hidden');
   loadAdminPanelData();
 }
@@ -913,7 +922,7 @@ async function restoreBackup(file) {
   const err = $('admin-restore-error');
   err.classList.add('hidden');
   if (!file) return;
-  if (!confirm('This replaces ALL current data (accounts, games, tools, chat, banner, popup) with what\'s in this file. Continue?')) {
+  if (!await SealDialog.confirm('This replaces ALL current data (accounts, games, tools, chat, banner, popup) with what\'s in this file. Continue?')) {
     $('admin-restore-file').value = '';
     return;
   }
@@ -921,7 +930,7 @@ async function restoreBackup(file) {
     const text = await file.text();
     const parsed = JSON.parse(text);
     await API._req('/api/admin/restore', { method: 'POST', body: JSON.stringify(parsed) });
-    alert('Restored. Reloading…');
+    await SealDialog.alert('Restored. Reloading…');
     location.reload();
   } catch (e) {
     err.textContent = e.message || 'Could not restore that file.';
@@ -948,9 +957,11 @@ function watchBannerHeight() {
   bannerObserver.observe(el);
   window.addEventListener('resize', syncBannerHeight);
 }
-function showGlobalBanner({ text, type }) {
+function showGlobalBanner({ text, type, locked }) {
   $('banner-text').textContent = text;
   $('global-banner').className = 'global-banner banner-' + (type || 'info');
+  const x = $('global-banner').querySelector('.banner-close');
+  if (x) x.classList.toggle('hidden', !!locked); // the School-safe notice can't be dismissed
   document.body.classList.add('has-banner');
   watchBannerHeight();
   syncBannerHeight();
@@ -974,7 +985,7 @@ async function loadBanner() {
 // over a BroadcastChannel. When that tab closes, another tab takes over. Without those APIs each
 // tab simply opens its own single connection.
 const SiteEvents = (function () {
-  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse', 'tier7', 'goat'];
+  const NAMES = ['banner', 'popup', 'customize', 'incoming-audio', 'chat-notify', 'admin-notify', 'poll-new', 'poll-update', 'maintenance', 'jailed', 'admin-abuse', 'tier7'];
   const SNAPSHOT = ['banner', 'popup', 'customize'];
   const handlers = {}, cache = {};
   let started = false, channel = null, leader = false;
@@ -1064,9 +1075,9 @@ const CLOAK_NAV = [
   { href: 'index.html',       match: ['', 'index.html'], icon: 'house',        label: 'Home'    },
   { href: '1.html',           match: ['1.html'],         icon: 'gamepad-2',    label: 'Games'   },
   { href: 'tools.html',       match: ['tools.html'],     icon: 'wrench',       label: 'Tools'   },
-  { href: 'worlds.html',      match: ['worlds.html'],    icon: 'rocket',       label: 'Worlds'  },
-  { href: 'ai.html',          match: ['ai.html'],        icon: 'bot',          label: 'AI'      },
+  { href: 'chat.html',        match: ['chat.html'],      icon: 'message-square', label: 'Chat'  },
   { href: 'shop.html',        match: ['shop.html'],      icon: 'shopping-bag', label: 'Shop'    },
+  { href: 'storage.html',     match: ['storage.html', 'storage'], icon: 'download', label: 'Offline' },
   { href: 'suggestions.html', match: ['suggestions.html'], icon: 'sparkles',   label: 'Ideas'   },
   { href: 'profile.html',     match: ['profile.html'],   icon: 'user',         label: 'Profile' }
 ];
@@ -1242,6 +1253,9 @@ function buildSettingsModal() {
           Auto-play sounds people send me (skips the confirmation prompt)
         </label>
         <p class="admin-hint">This only affects your own browser — no one else can turn this on for you.</p>
+        <div class="admin-divider"></div>
+        <a class="btn-ghost" href="backup.html">Back up or restore your data</a>
+        <a class="btn-ghost" href="panic.html">Set up the panic key</a>
       </div>
     </div>
   `;
@@ -1329,7 +1343,7 @@ function renderFileRow(f) {
     del.className = 'chip-btn file-delete';
     del.innerHTML = sealIcon('x', { size: 14 });
     del.addEventListener('click', async () => {
-      if (!confirm(`Remove "${f.name}"?`)) return;
+      if (!await SealDialog.confirm(`Remove "${f.name}"?`)) return;
       try { await API.deleteFile(f.id); await refreshFileList(); } catch {}
     });
     actions.appendChild(del);
@@ -1668,7 +1682,7 @@ function showPollModal(poll) {
       done.className = 'btn-primary';
       done.type = 'button';
       done.textContent = 'Done';
-      done.addEventListener('click', () => overlay.remove());
+      done.addEventListener('click', fadeAway);
       actions.appendChild(done);
       box.appendChild(actions);
       return;
@@ -1712,11 +1726,16 @@ function showPollModal(poll) {
 
   function dismiss() {
     if (!poll.myVote) sessionStorage.setItem(pollSeenKey(poll.id), '1');
-    overlay.remove();
+    fadeAway();
+  }
+  function fadeAway() {
+    overlay.style.pointerEvents = 'none';
+    SealDialog.animateOut(overlay, box, () => overlay.remove());
   }
   overlay.addEventListener('click', e => { if (e.target === overlay) dismiss(); });
   render(poll);
   document.body.appendChild(overlay);
+  SealDialog.animateIn(overlay, box);
 }
 
 // ── DM / @mention pop-ups ──────────────────────────────────────────
@@ -2027,8 +2046,8 @@ function openModerationModal(opts) {
 
     function close(result) {
       document.removeEventListener('keydown', onKey, true);
-      overlay.remove();
-      resolve(result);
+      overlay.style.pointerEvents = 'none';
+      SealDialog.animateOut(overlay, box, () => { overlay.remove(); resolve(result); });
     }
     function submit() {
       const reason = textarea.value.trim();
@@ -2056,6 +2075,7 @@ function openModerationModal(opts) {
     document.addEventListener('keydown', onKey, true);
 
     document.body.appendChild(overlay);
+    SealDialog.animateIn(overlay, box);
     textarea.focus();
   });
 }
@@ -2229,9 +2249,9 @@ function sealResetHeaderPositions() {
     ? `Header reset (${cleared} moved item${cleared === 1 ? '' : 's'} cleared) — click Save changes to publish it.`
     : 'Nothing in the header has been moved.');
 }
-function sealResetAllPositions() {
+async function sealResetAllPositions() {
   const n = Object.keys(SEAL_CUSTOM_STATE.elements).length;
-  if (n && !confirm(`Put all ${n} moved element${n === 1 ? '' : 's'} back in their original spots?`)) return;
+  if (n && !await SealDialog.confirm(`Put all ${n} moved element${n === 1 ? '' : 's'} back in their original spots?`)) return;
   SEAL_CUSTOM_STATE.elements = {};
   applySealCustomize(SEAL_CUSTOM_STATE);
   sealSetStatus(n ? 'All positions reset — click Save changes to publish it.' : 'Nothing has been moved.');
@@ -2451,7 +2471,7 @@ function adminUserStatusLabel(u) {
   return 'active';
 }
 function adminUserSortValue(u, key) {
-  if (key === 'isAdmin') return (u.isTier6 ? 6 : u.isOverseer ? 5 : u.isTier4 ? 4 : u.isTier3 ? 3 : u.isTier1 ? 2 : u.isTier2 ? 1 : 0);
+  if (key === 'isAdmin') return (u.isTier9 ? 9 : u.isTier8 ? 8 : u.isTier7 ? 7 : u.isTier6 ? 6 : u.isOverseer ? 5 : u.isTier4 ? 4 : u.isTier3 ? 3 : u.isTier1 ? 2 : u.isTier2 ? 1 : 0);
   if (key === 'status') return adminUserStatusLabel(u);
   if (key === 'createdAt') return u.createdAt || '';
   return u[key];
@@ -2484,7 +2504,7 @@ function renderAdminUsersTable() {
     const joined = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '\u2014';
     const viewerIsTier4 = !!(CURRENT_USER && CURRENT_USER.isTier4);
     const viewerIsOverseer = !!(CURRENT_USER && CURRENT_USER.isOverseer);
-    const tierLabel = u.isTier7 ? 'Severity' : u.isTier6 ? 'Frontman' : u.isOverseer ? 'Overseer' : u.isTier4 ? 'Tier 4' : u.isTier3 ? 'Tier 3' : u.isTier1 ? 'Tier 1' : u.isTier2 ? 'Tier 2' : '\u2014';
+    const tierLabel = u.isTier9 ? 'Severity' : u.isTier8 ? 'Goat' : u.isTier7 ? 'Administrator+' : u.isTier6 ? 'Frontman' : u.isOverseer ? 'Overseer' : u.isTier4 ? 'Tier 4' : u.isTier3 ? 'Tier 3' : u.isTier1 ? 'Tier 1' : u.isTier2 ? 'Tier 2' : '\u2014';
 
     const actions = [];
     const btn = (action, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-action="${action}" data-user="${escapeAdminAttr(u.username)}">${label}</button>`;
@@ -2492,9 +2512,7 @@ function renderAdminUsersTable() {
     // (and can escalate another Tier 3 too). Banning/suspending a Tier 4
     // takes an Overseer, and nobody can ban or suspend an Overseer.
     const isSelf = !!(CURRENT_USER && CURRENT_USER.username && CURRENT_USER.username.toLowerCase() === u.username.toLowerCase());
-    const viewerIsSeverity = !!(CURRENT_USER && CURRENT_USER.isTier9);
-    // Severity can moderate anyone below it (not another Severity); the server enforces this too.
-    const canModerate = viewerIsTier4 && ((viewerIsSeverity && !u.isTier9) || (!u.isOverseer && (!u.isTier4 || viewerIsOverseer)));
+    const canModerate = viewerIsTier4 && !u.isOverseer && (!u.isTier4 || viewerIsOverseer);
     if (canModerate) {
       actions.push(u.banned ? btn('unban', 'Unban') : btn('ban', 'Ban', 'danger'));
       actions.push(status === 'suspended' ? btn('unsuspend', 'Unsuspend') : btn('suspend', 'Suspend'));
@@ -2517,7 +2535,7 @@ function renderAdminUsersTable() {
       actions.push(btn('reset-password', 'Reset password'));
     }
     // Permanently deleting an account is Frontman-only (the server enforces it too).
-    if (CURRENT_USER && CURRENT_USER.isTier6 && !isSelf && (!u.isTier6 || (viewerIsSeverity && !u.isTier9))) actions.push(btn('delete', 'Delete', 'danger'));
+    if (CURRENT_USER && CURRENT_USER.isTier6 && !isSelf && !u.isTier6) actions.push(btn('delete', 'Delete', 'danger'));
 
     const checked = ADMIN_USERS_SELECTED.has(u.username.toLowerCase());
     return `<tr${checked ? ' class="selected"' : ''}>
@@ -2615,7 +2633,7 @@ async function handleBulkAdminAction(action) {
   // yourself would lock you out); use the row buttons if you really mean it.
   const targets = picked.filter(u => u.username.toLowerCase() !== me).map(u => u.username);
   const skippedSelf = picked.length - targets.length;
-  if (!targets.length) { alert('Nothing to do \u2014 bulk actions skip your own account.'); return; }
+  if (!targets.length) { await SealDialog.alert('Nothing to do \u2014 bulk actions skip your own account.'); return; }
   const n = targets.length;
   const who = n === 1 ? targets[0] : `${n} accounts`;
   const preview = targets.slice(0, 8).join(', ') + (n > 8 ? `, and ${n - 8} more` : '');
@@ -2627,14 +2645,14 @@ async function handleBulkAdminAction(action) {
     if (!res) return;
     run = u => API.banUser(u, res.reason);
   } else if (action === 'unban') {
-    if (!confirm(`Unban ${who}?\n${preview}`)) return;
+    if (!await SealDialog.confirm(`Unban ${who}?\n${preview}`)) return;
     run = u => API.unbanUser(u);
   } else if (action === 'suspend') {
     res = await openModerationModal({ title: `Suspend ${who}`, subtitle: 'They\u2019ll be signed out now and can sign back in when it ends. ' + preview, duration: true, defaultHours: 24, reasonHint: 'Shown to them when they try to log in.', confirmLabel: 'Suspend' });
     if (!res) return;
     run = u => API.suspendUser(u, res.reason, res.hours);
   } else if (action === 'unsuspend') {
-    if (!confirm(`Unsuspend ${who}?\n${preview}`)) return;
+    if (!await SealDialog.confirm(`Unsuspend ${who}?\n${preview}`)) return;
     run = u => API.unsuspendUser(u);
   } else if (action === 'jail') {
     res = await openModerationModal({ title: `Jail ${who}`, subtitle: 'They can still sign in, but will only see a picture of a seal until released. ' + preview, reasonLabel: 'Reason (optional)', reasonHint: 'Only staff see this \u2014 it goes in the audit log.', confirmLabel: 'Jail', danger: true });
@@ -2649,17 +2667,17 @@ async function handleBulkAdminAction(action) {
     if (!res) return;
     run = u => API.ipBanUser(u, res.reason);
   } else if (action === 'unjail') {
-    if (!confirm(`Release ${who} from jail?\n${preview}`)) return;
+    if (!await SealDialog.confirm(`Release ${who} from jail?\n${preview}`)) return;
     run = u => API.unjailUser(u);
   } else if (action === 'mute') {
     res = await openModerationModal({ title: `Mute ${who}`, subtitle: 'They can\u2019t post in chat or the guestbook until unmuted. ' + preview, confirmLabel: 'Mute' });
     if (!res) return;
     run = u => API.muteUser(u, res.reason);
   } else if (action === 'unmute') {
-    if (!confirm(`Unmute ${who}?\n${preview}`)) return;
+    if (!await SealDialog.confirm(`Unmute ${who}?\n${preview}`)) return;
     run = u => API.unmuteUser(u);
   } else if (action === 'force-logout') {
-    if (!confirm(`Sign ${who} out everywhere right now?\n${preview}`)) return;
+    if (!await SealDialog.confirm(`Sign ${who} out everywhere right now?\n${preview}`)) return;
     run = u => API.forceLogoutUser(u);
   } else if (action === 'escalate-ban' || action === 'escalate-suspend') {
     const kind = action === 'escalate-ban' ? 'ban' : 'suspension';
@@ -2667,9 +2685,9 @@ async function handleBulkAdminAction(action) {
     if (!res) return;
     run = u => API.escalateUser(u, res.reason, action === 'escalate-ban' ? 'ban' : 'suspend');
   } else if (action === 'delete') {
-    const typed = prompt(`PERMANENTLY DELETE ${who}?\n${preview}\n\nThis can\u2019t be undone. Type the word DELETE to confirm:`, '');
+    const typed = await SealDialog.prompt(`PERMANENTLY DELETE ${who}?\n${preview}\n\nThis can\u2019t be undone. Type the word DELETE to confirm:`, '');
     if (typed === null) return;
-    if (typed.trim().toLowerCase() !== 'delete') { alert('That wasn\u2019t \u201cDELETE\u201d \u2014 nothing was deleted.'); return; }
+    if (typed.trim().toLowerCase() !== 'delete') { await SealDialog.alert('That wasn\u2019t \u201cDELETE\u201d \u2014 nothing was deleted.'); return; }
     run = u => API.deleteUser(u);
   } else {
     return;
@@ -2694,7 +2712,7 @@ async function handleBulkAdminAction(action) {
   if (!failures.length) {
     quickToast(`Done \u2014 ${done} account${done === 1 ? '' : 's'} updated${skippedSelf ? ' (your own account was skipped)' : ''}.`);
   } else {
-    alert(`${done} of ${n} succeeded. ${failures.length} failed:\n\n` + failures.slice(0, 12).join('\n') + (failures.length > 12 ? `\n\u2026and ${failures.length - 12} more` : ''));
+    await SealDialog.alert(`${done} of ${n} succeeded. ${failures.length} failed:\n\n` + failures.slice(0, 12).join('\n') + (failures.length > 12 ? `\n\u2026and ${failures.length - 12} more` : ''));
   }
 }
 function updateAdminBulkBarProgress(done, total) {
@@ -2734,7 +2752,7 @@ async function handleAdminUserAction(action, username) {
         (out.linked && out.linked.length ? ` Also seen on those devices: ${out.linked.slice(0, 5).join(', ')}${out.linked.length > 5 ? '\u2026' : ''}.` : ''), 9000);
     } else if (action === 'signup-ip') {
       const out = await API.getSignupIp(username);
-      alert(out.ip ? `${username} created their account from ${out.ip}${out.at ? ' on ' + new Date(out.at).toLocaleString() : ''}.` : `No signup IP was recorded for ${username} (accounts made before signup logging was added don\u2019t have one).`);
+      await SealDialog.alert(out.ip ? `${username} created their account from ${out.ip}${out.at ? ' on ' + new Date(out.at).toLocaleString() : ''}.` : `No signup IP was recorded for ${username} (accounts made before signup logging was added don\u2019t have one).`);
     } else if (action === 'ip-ban') {
       const res = await openModerationModal({
         title: `Ban ${username} and their IP addresses`,
@@ -2797,28 +2815,28 @@ async function handleAdminUserAction(action, username) {
     } else if (action === 'unmute') {
       await API.unmuteUser(username);
     } else if (action === 'force-logout') {
-      if (!confirm(`Sign ${username} out everywhere right now?`)) return;
+      if (!await SealDialog.confirm(`Sign ${username} out everywhere right now?`)) return;
       await API.forceLogoutUser(username);
     } else if (action === 'delete') {
-      const typed = prompt(`PERMANENTLY DELETE ${username}?\n\nTheir account, Seals, and roles are removed and this can\u2019t be undone.\n\nType either DELETE or ${username} to confirm:`, '');
+      const typed = await SealDialog.prompt(`PERMANENTLY DELETE ${username}?\n\nTheir account, Seals, and roles are removed and this can\u2019t be undone.\n\nType either DELETE or ${username} to confirm:`, '');
       if (typed === null) return;
       const t = typed.trim().toLowerCase();
       if (t !== 'delete' && t !== username.trim().toLowerCase()) {
-        alert('That didn\u2019t match \u201cDELETE\u201d or \u201c' + username + '\u201d \u2014 nothing was deleted.');
+        await SealDialog.alert('That didn\u2019t match \u201cDELETE\u201d or \u201c' + username + '\u201d \u2014 nothing was deleted.');
         return;
       }
       await API.deleteUser(username);
       ADMIN_USERS_SELECTED.delete(username.toLowerCase());
       quickToast(`${username} was deleted.`);
     } else if (action === 'reset-password') {
-      const newPassword = prompt(`New password for ${username} (min 6 characters):`, '');
+      const newPassword = await SealDialog.prompt(`New password for ${username} (min 6 characters):`, '');
       if (!newPassword) return;
       await API.resetUserPassword(username, newPassword);
-      alert(`Password updated for ${username}. They've been signed out everywhere and will need the new password next time.`);
+      await SealDialog.alert(`Password updated for ${username}. They've been signed out everywhere and will need the new password next time.`);
     }
     await refreshAdminUsers();
   } catch (ex) {
-    alert(ex.message);
+    await SealDialog.alert(ex.message);
   }
 }
 
@@ -2849,14 +2867,14 @@ async function refreshReports() {
       try {
         const act = b.dataset.rep;
         if (act === 'delete') {
-          if (!confirm('Delete this message for everyone?')) return;
+          if (!await SealDialog.confirm('Delete this message for everyone?')) return;
           try { await API.chatDelete(b.dataset.msg); } catch { /* already gone */ }
           return;
         }
         if (act === 'mute') { await handleAdminUserAction('mute', b.dataset.user); return; }
         await API.resolveReport(b.dataset.id, act, '');
         await refreshReports();
-      } catch (ex) { alert(ex.message); }
+      } catch (ex) { await SealDialog.alert(ex.message); }
     });
   });
 }
@@ -2901,7 +2919,7 @@ async function refreshEscalations() {
         if (!res) return;
         await API.dismissEscalation(b.dataset.id, res.reason);
         await refreshAdminUsers();
-      } catch (ex) { alert(ex.message); }
+      } catch (ex) { await SealDialog.alert(ex.message); }
     });
   });
 }
@@ -3145,9 +3163,9 @@ async function refreshFrontmanGrants() {
         revoke.className = 'chip-btn';
         revoke.textContent = 'Revoke';
         revoke.addEventListener('click', async () => {
-          if (!confirm(`Remove ${cfg.label} from ${u}?`)) return;
+          if (!await SealDialog.confirm(`Remove ${cfg.label} from ${u}?`)) return;
           try { await cfg.revoke(u); await refreshFrontmanGrants(); await refreshAdminUsers(); }
-          catch (ex) { alert(ex.message); }
+          catch (ex) { await SealDialog.alert(ex.message); }
         });
         row.appendChild(name);
         row.appendChild(revoke);
@@ -3178,7 +3196,7 @@ async function frontmanGrant(key) {
   err.classList.add('hidden');
   const username = input.value.trim();
   if (!username) return;
-  if (key === 'ov' && !confirm(`Give Overseer to ${username}? Overseers can ban Tier 4 admins and lock the site for maintenance.`)) return;
+  if (key === 'ov' && !await SealDialog.confirm(`Give Overseer to ${username}? Overseers can ban Tier 4 admins and lock the site for maintenance.`)) return;
   try {
     await cfg.grant(username);
     input.value = '';
@@ -3331,11 +3349,11 @@ async function refreshMaintenance() {
     } else if (!m.enabled && off) off.remove();
   } catch { status.textContent = 'Couldn\u2019t load maintenance state.'; }
 }
-function toggleMaintenance() {
+async function toggleMaintenance() {
   if (!MAINTENANCE_STATE.enabled) {
     const t4 = $('maintenance-tier4').checked;
     const who = t4 ? 'everyone except Overseers and Tier 4 admins' : 'everyone except Overseers';
-    if (!confirm(`Lock out ${who} right now? Anyone on the site will be sent to the maintenance page immediately.`)) return;
+    if (!await SealDialog.confirm(`Lock out ${who} right now? Anyone on the site will be sent to the maintenance page immediately.`)) return;
   }
   applyMaintenance(true);
 }
@@ -3397,7 +3415,7 @@ async function refreshOverseerPolls() {
       close.type = 'button';
       close.textContent = 'Close poll';
       close.addEventListener('click', async () => {
-        try { await API.closePoll(poll.id); await refreshOverseerPolls(); refreshAuditLog && refreshAuditLog(); } catch (ex) { alert(ex.message); }
+        try { await API.closePoll(poll.id); await refreshOverseerPolls(); refreshAuditLog && refreshAuditLog(); } catch (ex) { await SealDialog.alert(ex.message); }
       });
       actions.appendChild(close);
     }
@@ -3406,8 +3424,8 @@ async function refreshOverseerPolls() {
     del.className = 'danger';
     del.textContent = 'Delete';
     del.addEventListener('click', async () => {
-      if (!confirm('Delete this poll and its votes?')) return;
-      try { await API.deletePoll(poll.id); await refreshOverseerPolls(); refreshAuditLog && refreshAuditLog(); } catch (ex) { alert(ex.message); }
+      if (!await SealDialog.confirm('Delete this poll and its votes?')) return;
+      try { await API.deletePoll(poll.id); await refreshOverseerPolls(); refreshAuditLog && refreshAuditLog(); } catch (ex) { await SealDialog.alert(ex.message); }
     });
     actions.appendChild(del);
     item.appendChild(actions);
@@ -3465,8 +3483,8 @@ function setupTier4Tools() {
   $('ip-debug-btn').addEventListener('click', async () => {
     try {
       const d = await API.getIpDebug();
-      alert('What the server sees for your request:\n\n' + Object.entries(d).map(([k, v]) => k + ': ' + (v === null ? '(none)' : v)).join('\n'));
-    } catch (ex) { alert(ex.message); }
+      await SealDialog.alert('What the server sees for your request:\n\n' + Object.entries(d).map(([k, v]) => k + ': ' + (v === null ? '(none)' : v)).join('\n'));
+    } catch (ex) { await SealDialog.alert(ex.message); }
   });
   $('ip-ban-address').addEventListener('keydown', e => { if (e.key === 'Enter') addManualIpBan(); });
   $('audit-log-refresh').addEventListener('click', refreshAuditLog);
@@ -3498,9 +3516,9 @@ async function refreshTier3Admins() {
       revoke.className = 'chip-btn';
       revoke.textContent = 'Revoke';
       revoke.addEventListener('click', async () => {
-        if (!confirm(`Remove Tier 3 from ${u}?`)) return;
+        if (!await SealDialog.confirm(`Remove Tier 3 from ${u}?`)) return;
         try { await API.revokeTier3Admin(u); await refreshTier3Admins(); await refreshAdminUsers(); }
-        catch (ex) { alert(ex.message); }
+        catch (ex) { await SealDialog.alert(ex.message); }
       });
       row.appendChild(name);
       row.appendChild(revoke);
@@ -3563,8 +3581,8 @@ async function refreshDeviceBans() {
     lift.className = 'chip-btn';
     lift.textContent = 'Lift';
     lift.addEventListener('click', async () => {
-      if (!confirm(`Lift the device ban from ${b.username}? Their account ban is not changed.`)) return;
-      try { await API.liftDeviceBan(b.batch); await refreshAdminUsers(); } catch (ex) { alert(ex.message); }
+      if (!await SealDialog.confirm(`Lift the device ban from ${b.username}? Their account ban is not changed.`)) return;
+      try { await API.liftDeviceBan(b.batch); await refreshAdminUsers(); } catch (ex) { await SealDialog.alert(ex.message); }
     });
     row.appendChild(name);
     row.appendChild(lift);
@@ -3596,8 +3614,8 @@ async function refreshIpBans() {
     lift.className = 'chip-btn';
     lift.textContent = 'Lift';
     lift.addEventListener('click', async () => {
-      if (!confirm(`Lift the IP ban${b.username ? ' from ' + label : ' on ' + label}?${b.username ? ' Their account ban is not changed.' : ''}`)) return;
-      try { await API.liftIpBan(b.batch); await refreshAdminUsers(); } catch (ex) { alert(ex.message); }
+      if (!await SealDialog.confirm(`Lift the IP ban${b.username ? ' from ' + label : ' on ' + label}?${b.username ? ' Their account ban is not changed.' : ''}`)) return;
+      try { await API.liftIpBan(b.batch); await refreshAdminUsers(); } catch (ex) { await SealDialog.alert(ex.message); }
     });
     row.appendChild(name);
     row.appendChild(lift);
@@ -3636,12 +3654,12 @@ async function refreshAuditLog() {
       <td>${escapeAdminHtml(e.target || '\u2014')}</td>
       <td class="audit-detail">${escapeAdminHtml(e.detail || '')}${e.undone ? ' <em>(undone)</em>' : ''}${e.undoable ? ` <button class="chip-btn" data-undo="${escapeAdminAttr(e.id)}" title="Reverse this action">Undo</button>` : ''}</td>
     </tr>`).join('') : '<tr><td colspan="5">Nothing logged yet.</td></tr>';
-    // Audit Log Undo (Severity): the server only marks an entry undoable if it can still be reversed.
+    // Audit Log Undo (Severity, tier 9): the server only marks an entry undoable if it can still be reversed.
     tbody.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', async () => {
-      if (!confirm('Reverse this action?')) return;
+      if (!await SealDialog.confirm('Reverse this action?')) return;
       b.disabled = true;
       try { await API._req('/api/tier7/audit/' + encodeURIComponent(b.dataset.undo) + '/undo', { method: 'POST', body: '{}' }); }
-      catch (ex) { alert(ex.message); }
+      catch (ex) { await SealDialog.alert(ex.message); }
       refreshAuditLog();
     }));
   } catch { /* leave the table as-is */ }
