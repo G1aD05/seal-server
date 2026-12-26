@@ -106,6 +106,30 @@ async function refreshUI() {
 
   // Tier 6-only nav links (ScreenLink). Hidden in the markup so nobody else
   // ever sees them; the server also refuses to serve the page to anyone else.
+  // Analytics sits in the sidebar for Tier 3 and up (the server checks again).
+  const analyticsDock = document.querySelector('.dock');
+  let analyticsLink = document.getElementById('dock-analytics');
+  if (analyticsDock && !analyticsLink && CURRENT_USER && CURRENT_USER.isTier3) {
+    analyticsLink = document.createElement('a');
+    analyticsLink.id = 'dock-analytics';
+    analyticsLink.href = '/analytics.html';
+    analyticsLink.className = 'dock-item';
+    analyticsLink.innerHTML = `<span class="dock-icon">${sealIcon('chart-column', { size: 17 })}</span><span class="dock-label">Analytics</span>`;
+    analyticsDock.appendChild(analyticsLink);
+  }
+  if (analyticsLink) analyticsLink.classList.toggle('hidden', !(CURRENT_USER && CURRENT_USER.isTier3));
+  // Proxy links sit in the sidebar for anyone signed in.
+  const dispenserDock = document.querySelector('.dock');
+  let dispenserLink = document.getElementById('dock-dispenser');
+  if (dispenserDock && !dispenserLink && CURRENT_USER) {
+    dispenserLink = document.createElement('a');
+    dispenserLink.id = 'dock-dispenser';
+    dispenserLink.href = '/dispenser.html';
+    dispenserLink.className = 'dock-item';
+    dispenserLink.innerHTML = `<span class="dock-icon">${sealIcon('link', { size: 17 })}</span><span class="dock-label">Proxies</span>`;
+    dispenserDock.appendChild(dispenserLink);
+  }
+  if (dispenserLink) dispenserLink.classList.toggle('hidden', !CURRENT_USER);
   document.querySelectorAll('[data-tier6-only]').forEach(el => {
     el.classList.toggle('hidden', !(CURRENT_USER && CURRENT_USER.isTier6));
   });

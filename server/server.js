@@ -11,6 +11,7 @@ if (process.env.PROXY_TO) { require('./proxy'); return; }
 const express = require('express');
 const ratings = require('./ratings');
 const analytics = require('./analytics');
+const dispenser = require('./dispenser');
 const session = require('express-session');
 const FileStore = require('session-file-store')(session);
 const bcrypt = require('bcryptjs');
@@ -3570,6 +3571,7 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
   ledger(db, 'burned', 'admin', burned);
   ratings.forgetUser(db, lower);
   analytics.forgetUser(db, lower);
+  dispenser.forgetUser(db, lower);
   delete db.users[lower];
   audit(db, req.session.user, 'delete-account', name, `Account deleted by Frontman${burned ? ` (${burned} Seals burned)` : ''}`);
   writeDB(db);
@@ -5481,6 +5483,7 @@ function collectionRoutes(name) {
 collectionRoutes('games');
 collectionRoutes('tools');
 ratings.mountRatings(app, { readDB, writeDB, requireLogin });
+dispenser.mountDispenser(app, { readDB, writeDB, requireLogin, requireTier3, requestDevice, requestIp });
 analytics.mountAnalytics(app, { readDB, writeDB, requireTier3, isTier9, live: () => notifyClients.keys() });
 
 // ── backup (so you can get at db.json without needing Render's

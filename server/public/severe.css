@@ -349,3 +349,41 @@
 
 /* welcome heading: lift the palm so it sits level with the wordmark (top, not transform: the sway animation owns transform) */
 .sv-welcome .sv-palm { position: relative; top: -.1em; }
+
+/* ── Navigation as a left sidebar (desktop) ── */
+@media (min-width: 921px) {
+  :root { --side-w: 190px; }
+  body:has(> .dock) { padding-left: var(--side-w); }
+  html.in-cloak body:has(> .dock) { padding-left: 0; }
+  :root:root:root:root .dock {
+    top: calc(var(--banner-h) + var(--header-h)); left: 0; bottom: 0; transform: none;
+    width: var(--side-w); height: auto; box-sizing: border-box;
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px;
+    padding: 14px 10px; overflow-y: auto;
+    background: var(--surface); border: 0; border-right: 1px solid var(--border); border-radius: 0; box-shadow: none;
+  }
+  :root:root:root:root .dock-item { flex: 0 0 auto; justify-content: flex-start; gap: 10px; height: 38px; padding: 0 12px; }
+  :root:root:root:root .dock-item.hidden { display: none; }
+  :root:root:root:root .dock-label { display: inline; font-size: 13px; }
+  :root:root:root:root .dock-item.active { background: var(--sv-pink) !important; }
+  :root:root:root:root .dock-item.active::before { display: none !important; }
+  :root:root:root:root .dock-item.active, :root:root:root:root .dock-item.active * { color: #25102f !important; -webkit-text-fill-color: #25102f; opacity: 1 !important; }
+  body:has(> .dock) .dc-app { left: var(--side-w); }
+  html.in-cloak body:has(> .dock) .dc-app { left: 0; }
+}
+/* phones keep the bottom bar, which now scrolls instead of running off screen */
+@media (max-width: 920px) {
+  :root:root:root:root .dock { max-width: calc(100vw - 16px); box-sizing: border-box; overflow-x: auto; justify-content: safe center; }
+  :root:root:root:root .dock-item { flex: 0 0 auto; }
+}
+
+/* ── Sidebar shrinks to icons, opens on hover or keyboard focus ── */
+@media (min-width: 921px) {
+  :root { --side-w: 60px; }
+  :root:root:root:root .dock { width: var(--side-w); overflow-x: hidden; transition: width .18s ease, top .2s ease; }
+  :root:root:root:root .dock:hover, :root:root:root:root .dock:has(:focus-visible) { width: 190px; box-shadow: var(--shadow-md); }
+  :root:root:root:root .dock-item { overflow: hidden; white-space: nowrap; }
+  :root:root:root:root .dock-label { opacity: 0; transition: opacity .15s; }
+  :root:root:root:root .dock:hover .dock-label, :root:root:root:root .dock:has(:focus-visible) .dock-label { opacity: 1; }
+  :root:root:root:root .dock-icon { flex: 0 0 auto; }
+}

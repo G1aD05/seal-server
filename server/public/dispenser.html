@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxy links</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#14101c; color:#f2eefa; font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:640px; margin:auto; padding:24px 16px; }
+  a { color:#f49bc8; overflow-wrap:anywhere; }
+  section { background:#1f1a2b; border:1px solid #372f4a; border-radius:12px; padding:16px; margin-top:16px; }
+  button, input, textarea { font:inherit; color:inherit; background:#14101c; border:1px solid #372f4a; border-radius:8px; padding:8px 12px; margin:4px 4px 4px 0; }
+  button { cursor:pointer; } button:disabled { opacity:.45; cursor:default; }
+  textarea { width:100%; box-sizing:border-box; } input[type=number] { width:80px; }
+  label { display:block; } li { overflow-wrap:anywhere; } [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">← Back</a>
+  <h1>Proxy links</h1>
+  <section><p id="msg" role="status">Loading…</p><p id="link"></p><div id="types"></div></section>
+  <div id="admin" hidden>
+    <section><h2>Waiting for approval</h2><div id="pending"></div><input id="who" placeholder="Username"><button id="approve">Approve</button><button id="revoke">Remove approval</button></section>
+    <section><h2>Types and URLs</h2>
+      <input id="name" placeholder="New type name" maxlength="40"><button id="add">Add type</button>
+      <div id="list"></div></section>
+    <section><h2>Limits</h2><div id="settings"></div><button id="save">Save limits</button></section>
+    <section><h2>Reset a user’s cooldown</h2><input id="user" placeholder="Username"><button id="reset">Reset</button></section>
+  </div>
+</main>
+<script src="/js/api.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const el = (tag, text, onclick) => { const e = document.createElement(tag); e.textContent = text; if (onclick) e.onclick = onclick; return e; };
+  const show = url => { $('link').replaceChildren(); if (!url) return; const a = el('a', url); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; $('link').append(a); };
+  const when = t => t ? ' Next: ' + new Date(t).toLocaleString() : '';
+
+  async function load() {
+    try {
+      const d = await API._req('/api/dispenser');
+      const s = d.status;
+      $('msg').textContent = s ? s.error + when(s.nextAt) : 'Pick one type. Choose carefully, you only get one.';
+      if (s) show(s.link);
+      $('types').replaceChildren(...d.types.map(t => {
+        const b = el('button', t.name, () => get(t));
+        b.disabled = !!s || !t.available;
+        return b;
+      }));
+    } catch (err) { $('msg').textContent = err.message; }
+  }
+  async function get(type) {
+    if (!confirm(`Use your link on “${type.name}”?`)) return;
+    $('types').querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      const out = await API._req('/api/dispenser/claim', { method: 'POST', body: JSON.stringify({ typeId: type.id }) });
+      show(out.link);
+      $('msg').textContent = 'Save this link.' + when(out.nextAt);
+    } catch (err) { await load(); $('msg').textContent = err.message; }
+  }
+
+  const LABELS = { cooldownDays: 'Days between links', minAccountDays: 'Minimum account age (days)', minPlayHours: 'Minimum hours played', perNetwork: 'Links per network in that time (0 = no limit)', requireApproval: 'Staff must approve accounts (1 = yes, 0 = no)' };
+  function draw(d) {
+    $('pending').replaceChildren(...d.pending.map(r => {
+      const also = r.sharesDeviceWith.length ? `, same device as ${r.sharesDeviceWith.join(', ')}` : '';
+      const row = el('p', `${r.user}: ${r.days} days old, ${r.hours} h played${also} `);
+      row.append(el('button', 'Approve', () => act({ action: 'approve', user: r.user })), el('button', 'Deny', () => act({ action: 'deny', user: r.user })));
+      return row;
+    }));
+    if (!d.pending.length) $('pending').textContent = 'No one is waiting.';
+    $('list').replaceChildren(...d.types.map(t => {
+      const box = document.createElement('div'), ul = document.createElement('ul'), area = document.createElement('textarea');
+      area.placeholder = 'One URL per line'; area.rows = 3;
+      ul.append(...t.urls.map(u => { const li = el('li', `${u.url} (given ${u.given}×) `); li.append(el('button', 'Remove', () => act({ action: 'removeUrl', typeId: t.id, url: u.url }))); return li; }));
+      box.append(el('h3', t.name), ul, area,
+        el('button', 'Add URLs', () => act({ action: 'addUrls', typeId: t.id, urls: area.value })),
+        el('button', 'Delete type', () => confirm(`Delete “${t.name}” and its URLs?`) && act({ action: 'removeType', typeId: t.id })));
+      return box;
+    }));
+    $('settings').replaceChildren(...Object.entries(LABELS).map(([k, text]) => {
+      const label = el('label', text + ' '), input = document.createElement('input');
+      input.type = 'number'; input.name = k; input.value = d.settings[k]; label.append(input); return label;
+    }));
+  }
+  async function act(body) {
+    try { draw(await API._req('/api/admin/dispenser', { method: 'POST', body: JSON.stringify(body) })); load(); return true; }
+    catch (err) { alert(err.message); }
+  }
+  $('add').onclick = async () => { if (await act({ action: 'addType', name: $('name').value })) $('name').value = ''; };
+  $('save').onclick = async () => { if (await act({ action: 'settings', settings: Object.fromEntries([...$('settings').querySelectorAll('input')].map(i => [i.name, i.value])) })) alert('Saved.'); };
+  $('reset').onclick = async () => { if (await act({ action: 'reset', user: $('user').value })) alert('Reset.'); };
+  for (const action of ['approve', 'revoke']) $(action).onclick = async () => { if (await act({ action, user: $('who').value })) $('who').value = ''; };
+  load();
+  API._req('/api/admin/dispenser').then(d => { $('admin').hidden = false; draw(d); }).catch(() => {});
+</script>
+</body>
+</html>
