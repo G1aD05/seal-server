@@ -5411,6 +5411,25 @@ app.put('/api/profile/me', requireLogin, (req, res) => {
   res.json(publicProfile(record, db));
 });
 
+// ── Animated name effects (drawn by public/js/name-fx.js) ──
+const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro'];
+app.get('/api/name-effects', (req, res) => {
+  const out = {};
+  for (const [key, record] of Object.entries(readDB().users)) {
+    const fx = record.profile && record.profile.nameEffect;
+    if (fx) out[key] = fx;
+  }
+  res.json(out);
+});
+app.put('/api/name-effects', requireLogin, (req, res) => {
+  const effect = String((req.body || {}).effect || '');
+  if (effect && !NAME_EFFECTS.includes(effect)) return res.status(400).json({ error: 'Unknown name effect.' });
+  const db = readDB();
+  db.users[req.session.user.toLowerCase()].profile.nameEffect = effect;
+  writeDB(db);
+  res.json({ effect });
+});
+
 app.post('/api/profile/avatar-image', requireLogin, (req, res) => {
   avatarImageUpload.single('image')(req, res, async err => {
     if (err) return res.status(400).json({ error: err.message || 'Upload failed.' });
