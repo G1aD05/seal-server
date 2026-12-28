@@ -49,3 +49,13 @@
   new MutationObserver(decorate).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   decorate();
 })();
+
+// extra-textures
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
+.nfx.nfx-eclipse{background:url(/nfx/eclipse.jpg) 0 0/80px 80px;-webkit-background-clip:text;background-clip:text;--x:80px;--y:0px;animation:mx-move 9s linear infinite}
+.nfx.nfx-aurora{background:url(/nfx/aurora.jpg) 0 0/96px 96px;-webkit-background-clip:text;background-clip:text;--x:96px;--y:0px;animation:mx-move 6s linear infinite}
+.nfx.nfx-matrix{background:url(/nfx/matrix.jpg) 0 0/48px 48px;-webkit-background-clip:text;background-clip:text;--x:0px;--y:48px;animation:mx-move 1.6s linear infinite}
+.nfx.nfx-ocean{background:url(/nfx/ocean.jpg) 0 0/56px 56px;-webkit-background-clip:text;background-clip:text;--x:56px;--y:0px;animation:mx-move 4s linear infinite}
+.nfx.nfx-snow{background:url(/nfx/snow.jpg) 0 0/72px 72px;-webkit-background-clip:text;background-clip:text;--x:0px;--y:72px;animation:mx-move 6s linear infinite}
+.nfx.nfx-candy{background:url(/nfx/candy.jpg) 0 0/56px 56px;-webkit-background-clip:text;background-clip:text;--x:56px;--y:56px;animation:mx-move 6s linear infinite}
+@media (prefers-reduced-motion:reduce){.nfx.nfx-eclipse,.nfx.nfx-aurora,.nfx.nfx-matrix,.nfx.nfx-ocean,.nfx.nfx-snow,.nfx.nfx-candy{animation:none}}` }));
