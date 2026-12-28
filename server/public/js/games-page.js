@@ -26,11 +26,16 @@ async function loadRatings() {
   } catch { RATINGS = {}; } // offline or older server: library order
 }
 
+const rateIcon = d => `<svg class="rate-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="${d}"/></svg>`;
+const RATE_UP = rateIcon('M9 13a1 1 0 0 0-1-1H5.061a1 1 0 0 1-.75-1.811l6.836-6.835a1.207 1.207 0 0 1 1.707 0l6.835 6.835a1 1 0 0 1-.75 1.811H16a1 1 0 0 0-1 1v6a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z');
+const RATE_DOWN = rateIcon('M15 11a1 1 0 0 0 1 1h2.939a1 1 0 0 1 .75 1.811l-6.835 6.836a1.207 1.207 0 0 1-1.707 0L4.31 13.81a1 1 0 0 1 .75-1.811H8a1 1 0 0 0 1-1V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1z');
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.rate-btn[aria-pressed="true"] .rate-icon { fill: currentColor; }' }));
+
 function rateButtons(id) {
   const r = RATINGS[id] || { up: 0, down: 0, mine: 0 };
   const btn = (vote, emoji, count, label) =>
     `<button type="button" class="rate-btn" data-id="${escapeHtml(id)}" data-vote="${vote}" aria-pressed="${r.mine === vote}" aria-label="${label}, ${count} so far" title="${label}">${emoji} ${count}</button>`;
-  return `<div class="rate-row">${btn(1, '👍', r.up, 'Like')}${btn(-1, '👎', r.down, 'Dislike')}</div>`;
+  return `<div class="rate-row">${btn(1, RATE_UP, r.up, 'Like')}${btn(-1, RATE_DOWN, r.down, 'Dislike')}</div>`;
 }
 
 // Updates the buttons in place; the new order applies on the next search, page turn or load,
@@ -48,7 +53,7 @@ async function rate(id, vote) {
     if (btn.dataset.id !== id) return;
     const v = Number(btn.dataset.vote), count = v === 1 ? RATINGS[id].up : RATINGS[id].down;
     const label = v === 1 ? 'Like' : 'Dislike';
-    btn.textContent = `${v === 1 ? '👍' : '👎'} ${count}`;
+    btn.innerHTML = `${v === 1 ? RATE_UP : RATE_DOWN} ${count}`;
     btn.setAttribute('aria-pressed', RATINGS[id].mine === v);
     btn.setAttribute('aria-label', `${label}, ${count} so far`);
   });
