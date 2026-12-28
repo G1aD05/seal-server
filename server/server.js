@@ -31,6 +31,7 @@ const tier7 = require('./tier7');
 const unread = require('./unread');
 const goatPowers = require('./goat-powers');
 const schoolSafe = require('./school-safe');
+const servers = require('./servers');
 let tier7Hub = null; // set when the Severity routes are mounted (see below)
 const mountWorlds = require('./worlds');
 const { attachScreenLink } = require('./screenlink-server');
@@ -832,6 +833,7 @@ function readDB() {
     changed = true;
   }
   if (!Array.isArray(db.friendRequests)) { db.friendRequests = []; changed = true; }
+  if (servers.ensure(db)) changed = true; // user-made servers + direct invites
   if (Array.isArray(db.chat)) {
     // Messages from before multi-room chat existed have no roomId —
     // they all belonged to what is now "General".
@@ -2129,13 +2131,20 @@ async function sweepOrphanChatImages() {
 
 // Returns null if `username` may read/write this room, otherwise an
 // { status, error } to send back. Public rooms are open; a DM is only
-// for its two participants.
+// for its two participants; a server channel is for that server's members.
 function chatRoomAccessError(db, roomId, username) {
   if (isDmRoom(roomId)) {
     if (!username) return { status: 401, error: 'Sign in to view DMs.' };
     if (!dmParticipants(roomId).includes(username.toLowerCase())) {
       return { status: 403, error: 'That conversation isn\u2019t yours.' };
     }
+    return null;
+  }
+  // A channel in a user-made server: only that server's members may read or write it.
+  const inServer = servers.findChannel(db, roomId);
+  if (inServer) {
+    if (!username) return { status: 401, error: 'Sign in to view this server.' };
+    if (!servers.isMember(inServer.server, username)) return { status: 403, error: 'You\u2019re not in that server.' };
     return null;
   }
   if (!(db.chatRooms || []).some(r => r.id === roomId)) {
@@ -2327,7 +2336,10 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
   const senderProfile = publicProfile(record, db);
   // Shadow Mute (Severity): the sender sees their message, nobody else does, and nobody is pinged by it.
   const shadow = tier7.isShadowMuted(db, req.session.user, now);
-  const mentions = shadow ? [] : extractMentions(text, db, req.session.user);
+  // In a server channel only fellow members can be mentioned (and pinged).
+  const srvCtx = servers.findChannel(db, roomId);
+  let mentions = shadow ? [] : extractMentions(text, db, req.session.user);
+  if (srvCtx) mentions = mentions.filter(u => servers.isMember(srvCtx.server, u));
   const message = {
     id: crypto.randomUUID(),
     roomId,
@@ -2372,7 +2384,9 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
       });
     }
   } else {
-    const roomRecord = (db.chatRooms || []).find(r => r.id === roomId);
+    const roomRecord = srvCtx
+      ? { name: `${srvCtx.channel.name} (${srvCtx.server.name})` } // the pop-up reads "mentioned you in # channel (Server)"
+      : (db.chatRooms || []).find(r => r.id === roomId);
     mentions.forEach(username => {
       const mentionedRecord = db.users[username.toLowerCase()];
       if (!mentionedRecord) return;
@@ -2388,7 +2402,7 @@ app.post('/api/chat/messages', requireLogin, (req, res) => {
   db.chat.push(message);
   trimRoomHistory(db, roomId);
   // Trivia Round (Severity): the first correct answer in a public room wins.
-  const triviaWin = !shadow && !isDmRoom(roomId) && text ? tier7.checkTrivia(db, record, text, now, ledger, addNotification) : null;
+  const triviaWin = !shadow && !isDmRoom(roomId) && !srvCtx && text ? tier7.checkTrivia(db, record, text, now, ledger, addNotification) : null;
   writeDB(db);
   tier7.noteChatSent(roomId, req.session.user, now);
 
@@ -2502,6 +2516,8 @@ const CHAT_MAX_PINS_PER_ROOM = 10;
 function canPinInRoom(db, roomId, username) {
   if (!username) return false;
   if (isDmRoom(roomId)) return dmParticipants(roomId).includes(username.toLowerCase());
+  const inServer = servers.findChannel(db, roomId);
+  if (inServer) return servers.isOwner(inServer.server, username); // a server's owner decides what's pinned there
   if (isAdmin(username)) return true;
   const room = (db.chatRooms || []).find(r => r.id === roomId);
   return !!(room && room.createdBy && room.createdBy.toLowerCase() === username.toLowerCase());
@@ -2516,7 +2532,7 @@ app.post('/api/chat/messages/:id/pin', requireLogin, (req, res) => {
   if (!canPinInRoom(db, msg.roomId, req.session.user)) {
     return res.status(403).json({ error: isDmRoom(msg.roomId)
       ? 'Only the two people in this DM can pin messages.'
-      : 'Only the room\u2019s creator or an admin can pin messages.' });
+      : servers.findChannel(db, msg.roomId) ? 'Only the server\u2019s owner can pin messages.' : 'Only the room\u2019s creator or an admin can pin messages.' });
   }
   const record = db.users[req.session.user.toLowerCase()];
   if (!record || isMuted(record)) return res.status(403).json({ error: "You're muted." });
@@ -2539,14 +2555,43 @@ app.post('/api/chat/messages/:id/pin', requireLogin, (req, res) => {
   res.json({ ok: true, pinned: msg.pinned || null });
 });
 
-app.delete('/api/chat/messages/:id', requireAdmin, (req, res) => {
+// Who may delete a message: its author, a site admin, or the owner of the server it was posted in.
+app.delete('/api/chat/messages/:id', requireLogin, (req, res) => {
   const db = readDB();
   const target = (db.chat || []).find(m => m.id === req.params.id);
+  if (!target) return res.json({ ok: true });
+  const me = req.session.user;
+  const inServer = servers.findChannel(db, target.roomId);
+  const allowed = isAdmin(me)
+    || String(target.username).toLowerCase() === me.toLowerCase()
+    || (inServer && servers.isOwner(inServer.server, me));
+  if (!allowed) return res.status(403).json({ error: 'You can only delete your own messages.' });
+  if (chatRoomAccessError(db, target.roomId, me) && !isAdmin(me)) return res.status(403).json({ error: 'You can\u2019t see that message.' });
   db.chat = (db.chat || []).filter(m => m.id !== req.params.id);
   writeDB(db);
-  if (target && target.imageUrl) releaseChatImages(db, [target.imageUrl]);
-  if (target) broadcastChat(target.roomId, 'delete', { id: req.params.id });
+  if (target.imageUrl) releaseChatImages(db, [target.imageUrl]);
+  broadcastChat(target.roomId, 'delete', { id: req.params.id });
   res.json({ ok: true });
+});
+
+// ── Servers (user-made communities with channels and invites) ───────────
+// All of it lives in servers.js; a server channel is an ordinary chat room whose access check is
+// chatRoomAccessError() above, so messages, reactions, pins and typing indicators need nothing extra.
+servers.mount(app, {
+  readDB, writeDB, requireLogin, broadcastChat, sendToUser, addNotification, isAdmin,
+  releaseChatImages,
+  onlineNames: () => [...notifyClients.keys()].filter(u => { const rec = (CACHED_DB.users || {})[String(u).toLowerCase()]; return !(rec && rec.ghost); }),
+  memberCard: (db, username) => {
+    const rec = db.users[String(username).toLowerCase()];
+    if (!rec) return { username, missing: true };
+    const p = publicProfile(rec, db);
+    return {
+      username: rec.username, title: p.title,
+      avatarColor: p.avatarImage ? null : p.avatarColor, avatarImage: p.avatarImage, avatarPosition: p.avatarPosition, ringImage: p.ringImage,
+      isAdmin: p.isAdmin, isTier1: p.isTier1, isTier2: p.isTier2, isTier3: p.isTier3, isTier4: p.isTier4,
+      isOverseer: p.isOverseer, isTier6: p.isTier6, isTier7: p.isTier7
+    };
+  }
 });
 
 // ── Built-in AI (Groq or NVIDIA NIM) ──────────────────────────────────────────────────
@@ -3564,6 +3609,8 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
   // A temporary Frontman grant (Severity) goes too, or a re-registered username would inherit it until it expires.
   if (db.tier7 && Array.isArray(db.tier7.tempFrontmen)) db.tier7.tempFrontmen = db.tier7.tempFrontmen.filter(t => !sameName(t.username));
   db.friendRequests = (db.friendRequests || []).filter(r => !sameName(r.from) && !sameName(r.to));
+  // They leave every server; servers they owned pass to the longest-standing member (or go away if nobody's left).
+  const srvCleanup = servers.removeUser(db, name);
   db.profileComments = (db.profileComments || []).filter(c => !sameName(c.profileUsername));
   resolveEscalations(db, name, 'deleted', req.session.user, 'Account deleted');
 
@@ -3575,6 +3622,8 @@ app.delete('/api/frontman/users/:username', requireTier6, (req, res) => {
   delete db.users[lower];
   audit(db, req.session.user, 'delete-account', name, `Account deleted by Frontman${burned ? ` (${burned} Seals burned)` : ''}`);
   writeDB(db);
+  releaseChatImages(db, srvCleanup.images);
+  srvCleanup.channelIds.forEach(id => broadcastChat(id, 'room-deleted', { id }));
   // Any tab they have open is signed out on its next request (requireLogin
   // destroys the session when the account no longer exists).
   res.json({ ok: true, username: name });
