@@ -45,12 +45,21 @@ function claim(db, who, typeId, now) {
   const pool = fresh.filter(u => u.given === least);
   const pick = pool[crypto.randomInt(pool.length)];
   pick.given++;
+  who.record.proxyHistory = [{ url: pick.url, at: now }, ...history(db, who)].slice(0, 100);
   d.claims = d.claims.filter(c => now - c.at < 90 * DAY);
   d.claims.push({
     user: who.user, url: pick.url, at: now, network: who.network,
     devices: [...new Set([who.device, ...(who.record.devices || []).map(x => x.h)])]
   });
   return { link: pick.url, nextAt: now + settingsOf(d).cooldownDays * DAY };
+}
+
+// Newest first. Claims made before history was kept are filled in from the claim list.
+function history(db, who) {
+  const kept = who.record.proxyHistory || [];
+  const seen = new Set(kept.map(h => h.url));
+  const older = state(db).claims.filter(c => c.user === who.user && !seen.has(c.url)).map(c => ({ url: c.url, at: c.at }));
+  return [...kept, ...older].sort((a, b) => b.at - a.at);
 }
 
 function mountDispenser(app, { readDB, writeDB, requireLogin, requireTier3, requestDevice, requestIp }) {
@@ -72,7 +81,8 @@ function mountDispenser(app, { readDB, writeDB, requireLogin, requireTier3, requ
     res.set('Cache-Control', 'no-store');
     res.json({
       types: d.types.map(t => ({ id: t.id, name: t.name, available: t.urls.length > 0 })),
-      status: queue(db, whoIs(req, db))
+      status: queue(db, whoIs(req, db)),
+      history: history(db, whoIs(req, db))
     });
   });
   app.post('/api/dispenser/claim', requireLogin, (req, res) => {
