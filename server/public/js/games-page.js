@@ -425,3 +425,50 @@ document.addEventListener('click', e => {
     n.textContent = fav ? '★' : i % 2 ? '♥' : '✦';
   }
 }, true); // capture: the buttons stop the click from bubbling
+
+// Dislike / undo animation
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.rate-btn');
+  if (!btn || typeof CURRENT_USER === 'undefined' || !CURRENT_USER || !CURRENT_USER.username) return;
+  const like = btn.dataset.vote === '1', undo = btn.getAttribute('aria-pressed') === 'true';
+  if (like && !undo) return; // the like animation handles this one
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const box = btn.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const add = (text, css, frames, timing) => {
+    const n = document.createElement('span');
+    n.setAttribute('aria-hidden', 'true');
+    n.textContent = text;
+    n.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:9999;pointer-events:none;translate:-50% -50%;line-height:1;${css}`;
+    document.body.appendChild(n);
+    n.animate(frames, { fill: 'both', ...timing }).onfinish = () => n.remove();
+  };
+  const ring = (color, from, to) => add('', `width:44px;height:44px;border-radius:50%;border:3px solid ${color}`,
+    [{ transform: `scale(${from})`, opacity: 1 }, { transform: `scale(${to})`, opacity: 0 }], { duration: 420, easing: 'ease-out' });
+
+  if (undo) {
+    // deflate, while the pieces get pulled back into the button
+    btn.animate([{ scale: '1' }, { scale: '1.15' }, { scale: '.75' }, { scale: '1.04' }, { scale: '1' }], { duration: 450, easing: 'ease-in-out' });
+    ring('#9b8fb0', 1.6, .3);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      add(like ? '♡' : '✕', 'font-size:12px;color:#b4a9c8', [
+        { transform: `translate(${Math.cos(a) * 36}px,${Math.sin(a) * 36}px) scale(1.2)`, opacity: 0 },
+        { opacity: 1, offset: .3 },
+        { transform: 'translate(0,0) scale(.2)', opacity: 0 }
+      ], { duration: 480, delay: i * 15, easing: 'ease-in' });
+    }
+    return;
+  }
+  // dislike: head shake, red ring, and things dropping off
+  btn.animate([0, -7, 6, -5, 4, -2, 0].map((px, i) => ({ translate: `${px}px ${i && i < 6 ? 2 : 0}px`, rotate: `${px}deg` })), { duration: 520 });
+  ring('#f87171', .3, 1.5);
+  for (let i = 0; i < 9; i++) {
+    const side = (i - 4) * 9;
+    add(i % 3 === 0 ? '💔' : i % 3 === 1 ? '▼' : '•', `font-size:${11 + (i % 3) * 2}px;color:${i % 2 ? '#f87171' : '#94a3b8'}`, [
+      { transform: 'translate(0,0) scale(.5)', opacity: 1 },
+      { transform: `translate(${side * .7}px,${-14 - (i % 2) * 8}px) scale(1.1)`, opacity: 1, offset: .25 },
+      { transform: `translate(${side}px,${44 + (i % 3) * 10}px) rotate(${side * 3}deg) scale(.8)`, opacity: 0 }
+    ], { duration: 750, delay: (i % 4) * 30, easing: 'cubic-bezier(.4,0,.7,1)' });
+  }
+}, true);
