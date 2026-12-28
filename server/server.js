@@ -603,7 +603,7 @@ const CUSTOM_IMAGE_EXT_BY_MIME = { 'image/png': '.png', 'image/jpeg': '.jpg', 'i
 // Rings need real alpha transparency to look right as an overlay — a JPEG
 // (no alpha channel) or a GIF (1-bit alpha at best) would show as a solid
 // square/box around the avatar, so only true transparency formats qualify.
-const RING_IMAGE_EXT_BY_MIME = { 'image/png': '.png', 'image/webp': '.webp' };
+const RING_IMAGE_EXT_BY_MIME = { 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const MAX_CUSTOM_IMAGE_BYTES = 3 * 1024 * 1024; // 3MB
 
 // In-memory, not disk — the file goes wherever storeUpload() sends it
@@ -625,7 +625,7 @@ const ringImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_CUSTOM_IMAGE_BYTES },
   fileFilter: (req, file, cb) => {
-    if (!RING_IMAGE_EXT_BY_MIME[file.mimetype]) return cb(new Error('Rings need transparency \u2014 please upload a PNG or WEBP.'));
+    if (!RING_IMAGE_EXT_BY_MIME[file.mimetype]) return cb(new Error('Rings need transparency \u2014 please upload a PNG, WEBP or GIF.'));
     cb(null, true);
   }
 });
