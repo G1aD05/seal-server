@@ -393,3 +393,35 @@ async function initGridPage() {
   loadTrending(); // not awaited — the grid is already on screen
   loadFavorites(); // same: stars appear once the list arrives (needs CURRENT_USER from initSealPage)
 }
+
+// Like / favorite animation
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.rate-btn[data-vote="1"], .card-fav');
+  if (!btn || typeof CURRENT_USER === 'undefined' || !CURRENT_USER || !CURRENT_USER.username) return;
+  const fav = btn.classList.contains('card-fav');
+  // only when turning it on, not when taking it back
+  if (fav ? btn.classList.contains('on') : btn.getAttribute('aria-pressed') === 'true') return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  btn.animate([{ scale: '1' }, { scale: '.7' }, { scale: '1.4', rotate: '-12deg' }, { scale: '.92', rotate: '6deg' }, { scale: '1', rotate: '0deg' }], { duration: 550, easing: 'ease-out' });
+  const box = btn.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const add = (css, frames, timing) => {
+    const n = document.createElement('span');
+    n.setAttribute('aria-hidden', 'true');
+    n.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:9999;pointer-events:none;translate:-50% -50%;line-height:1;${css}`;
+    document.body.appendChild(n);
+    n.animate(frames, { fill: 'both', ...timing }).onfinish = () => n.remove();
+    return n;
+  };
+  const colors = ['#f49bc8', '#c58bea', '#ffd65a', '#7dd3fc'];
+  add('width:44px;height:44px;border-radius:50%;border:3px solid #f49bc8', [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 450, easing: 'ease-out' });
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, d = 30 + (i % 3) * 10;
+    const n = add(`font-size:${11 + (i % 3) * 3}px;color:${colors[i % 4]}`, [
+      { transform: 'translate(0,0) scale(.4)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.2)`, opacity: 1, offset: .6 },
+      { transform: `translate(${Math.cos(a) * d * 1.3}px,${Math.sin(a) * d * 1.3 + 14}px) scale(.2)`, opacity: 0 }
+    ], { duration: 700, delay: 60, easing: 'ease-out' });
+    n.textContent = fav ? '★' : i % 2 ? '♥' : '✦';
+  }
+}, true); // capture: the buttons stop the click from bubbling
