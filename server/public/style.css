@@ -3134,3 +3134,6 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
 .reposition-slider-row input[type="range"]:focus, .reposition-slider-row input[type="range"]:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
 .reposition-slider-row input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); outline-offset: 2px; }
 .reposition-slider-row input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ring-squish-fix: rings are wider than the avatar, so the site-wide img max-width must not apply */
+img.avatar-ring-overlay { max-width: none; max-height: none; }
