@@ -445,7 +445,7 @@
 
 /* a person's little pop-over (click a member) */
 .dc-pop { position: fixed; z-index: 300; width: 240px; border-radius: 8px; background: var(--dc-pop); color: var(--dc-text); box-shadow: var(--dc-pop-shadow); overflow: hidden; }
-.dc-pop-banner { height: 60px; background: var(--dc-brand); }
+.dc-pop-cover { height: 60px; background: var(--dc-brand); }
 .dc-pop-body { padding: 0 16px 12px; position: relative; }
 .dc-pop .dc-avatar { margin-top: -30px; width: 60px; height: 60px; font-size: 24px; border: 6px solid var(--dc-pop); box-sizing: content-box; }
 .dc-pop-name { margin-top: 6px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
@@ -629,3 +629,17 @@
 .dc-count.mention { background: var(--dc-red); color: #fff; }
 #nav-toggle { position: relative; }
 #nav-toggle.has-unread::after { content: ''; position: absolute; top: 4px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--dc-red); }
+
+/* GIF menu opens above its button on the right, with a gap over the message box. */
+.dc-gif-picker.gif-picker { left: auto !important; right: 16px !important; bottom: calc(100% + 12px) !important; max-width: calc(100% - 32px); }
+@media (max-width: 600px) { .dc-gif-picker.gif-picker { right: 8px !important; max-width: calc(100% - 16px); } }
+
+/* Message font: rounded and easy to read at small sizes. Code blocks keep their own. */
+:root:root:root:root .dc-msg-body, :root:root:root:root .dc-input-row input[type="text"] { font-family: 'Nunito', system-ui, sans-serif; font-size: 15.5px; line-height: 1.45; }
+
+/* popout-font-fix: stack the pop-out top to bottom so the colour strip keeps the picture inside */
+:root:root:root:root .dc-pop { display: block !important; }
+:root:root:root:root .dc-pop > .dc-pop-cover { display: block !important; width: 100%; height: 60px !important; }
+:root:root:root:root .dc-pop > .dc-pop-body { display: block !important; width: auto; }
+/* sent messages */
+:root:root:root:root .dc-msg .chat-text { font-family: 'Nunito', system-ui, sans-serif; font-size: 15.5px; }

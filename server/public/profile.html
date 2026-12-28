@@ -193,7 +193,7 @@
       <textarea id="edit-bio" rows="3" maxlength="200" placeholder="Say something about yourself…"></textarea>
       <p class="admin-hint" style="margin-bottom:14px;">Up to 200 characters.</p>
 
-      <div class="customize-panel" style="padding:0;background:none;border:none;">
+      <div class="edit-options">
         <div class="customize-row">
           <label class="field-label">Avatar Color</label>
           <div class="customize-options" id="edit-avatar-options"></div>
@@ -723,8 +723,10 @@
         lab.textContent = label;
         const input = document.createElement('input');
         input.type = 'range'; input.min = 0; input.max = 100; input.value = pos[axis];
+        input.style.setProperty('--p', input.value + '%');
         input.addEventListener('input', () => {
           pos[axis] = Number(input.value);
+          input.style.setProperty('--p', input.value + '%');
           preview.style.backgroundPosition = `${pos.x}% ${pos.y}%`;
         });
         row.append(lab, input);

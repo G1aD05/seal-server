@@ -113,7 +113,7 @@ async function refreshUI() {
     analyticsLink = document.createElement('a');
     analyticsLink.id = 'dock-analytics';
     analyticsLink.href = '/analytics.html';
-    analyticsLink.className = 'dock-item';
+    analyticsLink.className = 'dock-item' + (/\/analytics(\.html)?$/.test(location.pathname) ? ' active' : '');
     analyticsLink.innerHTML = `<span class="dock-icon">${sealIcon('chart-column', { size: 17 })}</span><span class="dock-label">Analytics</span>`;
     analyticsDock.appendChild(analyticsLink);
   }
@@ -125,7 +125,7 @@ async function refreshUI() {
     dispenserLink = document.createElement('a');
     dispenserLink.id = 'dock-dispenser';
     dispenserLink.href = '/dispenser.html';
-    dispenserLink.className = 'dock-item';
+    dispenserLink.className = 'dock-item' + (/\/dispenser(\.html)?$/.test(location.pathname) ? ' active' : '');
     dispenserLink.innerHTML = `<span class="dock-icon">${sealIcon('link', { size: 17 })}</span><span class="dock-label">Proxies</span>`;
     dispenserDock.appendChild(dispenserLink);
   }
@@ -3756,3 +3756,7 @@ async function initSealPage() {
   subscribeCustomize();
   refreshPolls();
 }
+// Animated username effects
+document.head.appendChild(Object.assign(document.createElement('script'), { src: 'js/name-fx.js' }));
+
+document.head.appendChild(Object.assign(document.createElement('script'), { src: 'js/name-fx-deluxe.js' }));

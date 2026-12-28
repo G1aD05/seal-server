@@ -1039,7 +1039,7 @@
         } }));
     }
     const pop = h('div', { class: 'dc-pop' },
-      h('div', { class: 'dc-pop-banner', style: `background:${m.avatarColor || colorFor(m.username)}` }),
+      h('div', { class: 'dc-pop-cover', style: `background:${m.avatarColor || colorFor(m.username)}` }),
       h('div', { class: 'dc-pop-body' }, avatarFor(m),
         h('div', { class: 'dc-pop-name ' + sealTierClassFor(m), text: m.username }),
         h('div', { class: 'dc-pop-sub', text: m.isOwner ? 'Server owner' : (m.title || (m.joinedAt ? 'Joined ' + new Date(m.joinedAt).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '')) }),
@@ -1048,7 +1048,7 @@
     const r = anchor.getBoundingClientRect();
     const w = 240, hgt = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left - w - 8 >= 8 ? r.left - w - 8 : r.right + 8)) + 'px';
-    pop.style.top = Math.max(8, Math.min(window.innerHeight - hgt - 8, r.top)) + 'px';
+    pop.style.top = Math.max((document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0) + 8, Math.min(window.innerHeight - hgt - 8, r.top)) + 'px';
   }
 
   /* ───────────────────────────────── modals ───────────────────────────────── */

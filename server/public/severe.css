@@ -387,3 +387,65 @@
   :root:root:root:root .dock:hover .dock-label, :root:root:root:root .dock:has(:focus-visible) .dock-label { opacity: 1; }
   :root:root:root:root .dock-icon { flex: 0 0 auto; }
 }
+
+/* ── Sidebar edge carries on the header's wavy line: it turns the corner and runs down ── */
+@media (min-width: 921px) {
+  :root { --side-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='48' viewBox='0 0 8 48'%3E%3Cpath d='M4 0 Q8 6 4 12 T4 24 T4 36 T4 48' fill='none' stroke='%23f49bc8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+          --side-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 12 A10 10 0 0 1 12 2' fill='none' stroke='%23f49bc8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  :root[data-theme="light"] { --side-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='48' viewBox='0 0 8 48'%3E%3Cpath d='M4 0 Q8 6 4 12 T4 24 T4 36 T4 48' fill='none' stroke='%23c58bea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+          --side-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 12 A10 10 0 0 1 12 2' fill='none' stroke='%23c58bea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  /* the header's wave starts where the sidebar ends, on the top of a wave so the round corner runs straight into it */
+  body:has(> .dock) .site-header::before, body:has(> .dock) .site-header::after { left: var(--side-w) !important; -webkit-mask-position: -6px 0; mask-position: -6px 0; }
+  body:has(> .dock) .site-header::after { background-position: -6px 0 !important; }
+  html.in-cloak body:has(> .dock) .site-header::before, html.in-cloak body:has(> .dock) .site-header::after { left: 0 !important; -webkit-mask-position: 0 0; mask-position: 0 0; background-position: 0 0 !important; }
+  :root:root:root:root body > .dock {
+    top: calc(var(--banner-h) + var(--header-h) - 1px);
+    border-right: 0;
+    /* top to bottom: the rounded corner, a patch that keeps the wave out of the corner, the wave */
+    background:
+      var(--side-corner) right top / 12px 12px no-repeat,
+      linear-gradient(var(--bg), var(--bg)) right top / 12px 12px no-repeat,
+      var(--side-wave) right 4px top -6px / 8px 48px repeat-y,
+      var(--bg);
+  }
+  /* open: no hard shadow beside the line, and a width a whole number of waves past 60px so the two lines meet */
+  :root:root:root:root body > .dock:hover, :root:root:root:root body > .dock:has(:focus-visible) { width: 156px; box-shadow: none; }
+  :root:root:root:root body > .dock { padding-right: 14px; }
+}
+
+/* ── Phones: the signed-in header fits, using icons where there were words ── */
+@media (max-width: 600px) {
+  :root:root:root:root .site-header { padding: 0 8px !important; gap: 6px; }
+  :root:root:root:root .header-actions { min-width: 0; gap: 6px; }
+  :root:root:root:root .header-actions .user-chip { gap: 2px; min-width: 0; padding: 3px; }
+  :root:root:root:root .header-actions .user-chip .user-avatar { flex: 0 0 auto; }
+  :root:root:root:root .header-actions .wallet-chip { padding: 4px 7px; gap: 5px; white-space: nowrap; }
+  :root:root:root:root .header-actions .user-chip button.chip-btn:not(.hidden) {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 30px; height: 30px; padding: 0 !important; margin: 0; gap: 0; font-size: 0;
+  }
+  /* "Sign out" has no icon in the page, so draw one */
+  :root:root:root:root .header-actions button[onclick="logout()"]::before {
+    content: ""; width: 17px; height: 17px; background: currentColor;
+    --signout: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3C/svg%3E");
+    -webkit-mask: var(--signout) center / contain no-repeat; mask: var(--signout) center / contain no-repeat;
+  }
+  :root:root:root:root .header-actions .cloak-btn { flex: 0 0 auto; }
+}
+@media (max-width: 345px) {
+  :root:root:root:root .site-header .header-logo { display: none; }
+}
+
+/* Phones and tablets: no Seal Customize (its drag editing needs a mouse anyway) */
+@media (max-width: 920px) {
+  :root:root:root:root .seal-customize-btn { display: none; }
+}
+
+/* Stop the sidebar's fill at its wavy line. The mask edge sits just outside the stroke; the top 12px keeps the corner. */
+@media (min-width: 921px) {
+  :root:root:root:root body > .dock {
+    --side-clip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='48' viewBox='0 0 8 48'%3E%3Cpath d='M0 0H4.8Q8.8 6 4.8 12T4.8 24T4.8 36T4.8 48H0Z'/%3E%3C/svg%3E");
+    -webkit-mask: linear-gradient(#000 0 0) left top / 100% 12px no-repeat, linear-gradient(#000 0 0) left top / calc(100% - 11.5px) 100% no-repeat, var(--side-clip) right 4px top -6px / 8px 48px repeat-y;
+    mask: linear-gradient(#000 0 0) left top / 100% 12px no-repeat, linear-gradient(#000 0 0) left top / calc(100% - 11.5px) 100% no-repeat, var(--side-clip) right 4px top -6px / 8px 48px repeat-y;
+  }
+}

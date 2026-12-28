@@ -147,14 +147,22 @@
     { id: 'market',   label: 'Market',        href: '/market.html',      file: 'market.html',      kw: 'trade marketplace' },
     { id: 'ideas',    label: 'Ideas',         href: '/suggestions.html', file: 'suggestions.html', kw: 'suggestions feedback requests' },
     { id: 'profile',  label: 'Profile',       href: '/profile.html',     file: 'profile.html',     kw: 'account me avatar settings' },
-    { id: 'screenlink', label: 'ScreenLink',  href: '/screenlink.html',  file: 'screenlink.html',  kw: 'screen share remote', tier6: true }
+    { id: 'screenlink', label: 'ScreenLink',  href: '/screenlink.html',  file: 'screenlink.html',  kw: 'screen share remote', tier6: true },
+    { id: 'proxies',  label: 'Proxies',       href: '/dispenser.html',   file: 'dispenser.html',   kw: 'proxy links dispenser unblock', signedIn: true },
+    { id: 'analytics', label: 'Analytics',    href: '/analytics.html',   file: 'analytics.html',   kw: 'stats traffic visitors admin', tier3: true }
   ];
   var curFile = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 
+  // Some pages don't load main.js, so ask the server who is signed in as well.
+  var session = null;
+  fetch('/api/session').then(function (r) { return r.ok ? r.json() : null; }).then(function (u) { session = u; }).catch(function () { /* signed out */ });
   function pageList() {
-    var tier6 = false;
-    try { tier6 = typeof CURRENT_USER !== 'undefined' && !!(CURRENT_USER && CURRENT_USER.isTier6); } catch (e) { /* ignore */ }
-    return PAGES.filter(function (p) { return !p.tier6 || tier6; });
+    var me = null;
+    try { me = typeof CURRENT_USER !== 'undefined' ? CURRENT_USER : null; } catch (e) { /* ignore */ }
+    me = me || session || {};
+    return PAGES.filter(function (p) {
+      return (!p.tier6 || me.isTier6) && (!p.tier3 || me.isTier3) && (!p.signedIn || me.username);
+    });
   }
   function subseq(q, t) { var i = 0; for (var k = 0; k < t.length && i < q.length; k++) if (t.charAt(k) === q.charAt(i)) i++; return i === q.length; }
   function matchPages(q) {

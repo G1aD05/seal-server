@@ -1684,10 +1684,10 @@ body.seal-edit-mode .seal-customize-ui * { cursor: default !important; }
 }
 .reposition-preview-avatar { width: 64px; height: 64px; border-radius: 50%; }
 .reposition-preview-banner { width: 110px; height: 50px; border-radius: var(--radius-sm); }
-.reposition-sliders { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 140px; }
+.reposition-sliders { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 200px; }
 .reposition-slider-row { display: flex; align-items: center; gap: 8px; }
 .reposition-slider-row label { font-size: 11px; color: var(--text-2); width: 66px; flex-shrink: 0; }
-.reposition-slider-row input[type="range"] { flex: 1; }
+.reposition-slider-row input[type="range"] { flex: 1; min-width: 0; margin: 0; }
 
 .shop-item.custom-item .shop-swatch,
 .shop-item.custom-item .shop-banner-swatch {
@@ -3122,3 +3122,15 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
   .header-actions .chip-btn { padding-left: 5px !important; padding-right: 5px !important; }
   .header-actions .cloak-btn { padding: 6px !important; }
 }
+
+/* Sticker-style sliders, matching the site's buttons */
+.reposition-slider-row input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 26px; cursor: pointer; }
+.reposition-slider-row input[type="range"]::-webkit-slider-runnable-track { height: 12px; border: 2px solid var(--border-2); border-radius: 8px 6px 9px 7px; background: linear-gradient(90deg, var(--sv-pink, #f49bc8) var(--p, 50%), var(--bg-4) 0); }
+.reposition-slider-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -6px; background: var(--sv-pink, #f49bc8); border: 2px solid var(--ink, #0e0a12); border-radius: 50% 44% 52% 46%; box-shadow: 2px 2px 0 var(--sv-lilac, #c58bea); }
+.reposition-slider-row input[type="range"]::-moz-range-track { height: 8px; border: 2px solid var(--border-2); border-radius: 8px 6px 9px 7px; background: var(--bg-4); }
+.reposition-slider-row input[type="range"]::-moz-range-progress { height: 8px; border-radius: 8px; background: var(--sv-pink, #f49bc8); }
+.reposition-slider-row input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; background: var(--sv-pink, #f49bc8); border: 2px solid var(--ink, #0e0a12); border-radius: 50% 44% 52% 46%; box-shadow: 2px 2px 0 var(--sv-lilac, #c58bea); }
+/* No box around a slider in use; keyboard users get a ring on the knob instead. */
+.reposition-slider-row input[type="range"]:focus, .reposition-slider-row input[type="range"]:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
+.reposition-slider-row input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); outline-offset: 2px; }
+.reposition-slider-row input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); outline-offset: 2px; }

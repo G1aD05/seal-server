@@ -523,7 +523,13 @@ function allShopItems() {
     ...AVATAR_COLORS.map(a => ({ ...a, kind: 'avatar' })),
     ...BANNERS.map(b => ({ ...b, kind: 'banner' })),
     ...TITLES.map(t => ({ ...t, kind: 'title' })),
-    ...CUSTOM_UNLOCKS
+    ...CUSTOM_UNLOCKS,
+    { id: 'fx-royal', kind: 'namefx', label: 'Royal', price: 2000, value: 'royal' },
+    { id: 'fx-galaxy', kind: 'namefx', label: 'Galaxy', price: 1800, value: 'galaxy' },
+    { id: 'fx-storm', kind: 'namefx', label: 'Storm', price: 1500, value: 'storm' },
+    { id: 'fx-inferno', kind: 'namefx', label: 'Inferno', price: 1200, value: 'inferno' },
+    { id: 'fx-sakura', kind: 'namefx', label: 'Sakura', price: 900, value: 'sakura' },
+    { id: 'fx-lovestruck', kind: 'namefx', label: 'Lovestruck', price: 750, value: 'lovestruck' }
   ];
 }
 function shopItemById(id) { return allShopItems().find(i => i.id === id); }
@@ -5461,7 +5467,8 @@ app.put('/api/profile/me', requireLogin, (req, res) => {
 });
 
 // ── Animated name effects (drawn by public/js/name-fx.js) ──
-const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro'];
+const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro', 'royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck'];
+const SHOP_NAME_EFFECTS = ['royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck']; // must be bought first
 app.get('/api/name-effects', (req, res) => {
   const out = {};
   for (const [key, record] of Object.entries(readDB().users)) {
@@ -5474,6 +5481,7 @@ app.put('/api/name-effects', requireLogin, (req, res) => {
   const effect = String((req.body || {}).effect || '');
   if (effect && !NAME_EFFECTS.includes(effect)) return res.status(400).json({ error: 'Unknown name effect.' });
   const db = readDB();
+  if (SHOP_NAME_EFFECTS.includes(effect) && !db.users[req.session.user.toLowerCase()].inventory.includes(`fx-${effect}`)) return res.status(403).json({ error: 'Buy that effect in the Shop first.' });
   db.users[req.session.user.toLowerCase()].profile.nameEffect = effect;
   writeDB(db);
   res.json({ effect });

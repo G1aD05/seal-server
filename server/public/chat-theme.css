@@ -1,0 +1,27 @@
+/* Chat in the site's look: its colour tokens, fonts and sticker shapes. */
+:root:root:root:root .dc-app, :root:root:root:root .dc-overlay, :root:root:root:root .dc-pop {
+  --dc-rail: var(--bg); --dc-side: var(--bg-2); --dc-side-2: var(--bg); --dc-main: var(--bg-2);
+  --dc-input: var(--field-bg); --dc-hover: var(--bg-3); --dc-active: var(--bg-4); --dc-line: var(--border);
+  --dc-text: var(--text); --dc-text-2: var(--text-2); --dc-text-3: var(--text-3); --dc-pop: var(--surface);
+  --dc-brand: var(--sv-pink, #f49bc8); --dc-brand-2: var(--sv-lilac, #c58bea);
+}
+.dc-rail-btn { border: 2px solid var(--border); border-radius: 50% 44% 52% 46%; }
+.dc-rail-btn.active, .dc-rail-btn:hover { color: var(--ink, #0e0a12); box-shadow: 3px 3px 0 var(--sv-lilac, #c58bea); }
+.dc-btn.primary { color: var(--ink, #0e0a12); border: 2px solid var(--ink, #0e0a12); border-radius: 10px 8px 12px 9px; box-shadow: 3px 3px 0 var(--sv-lilac, #c58bea); }
+.dc-pop-actions button:hover, .dc-pop-actions a:hover { color: var(--ink, #0e0a12); }
+
+/* one outline around the whole message box, not a second one on the input inside it */
+:root:root:root:root .dc-input-row { border: 2px solid var(--border-2); border-radius: 14px 11px 15px 12px; box-shadow: none; }
+:root:root:root:root .dc-input-row:focus-within { border-color: var(--sv-pink, #f49bc8); box-shadow: 3px 3px 0 var(--sv-lilac, #c58bea); }
+:root:root:root:root .dc-input-row input[type="text"], :root:root:root:root .dc-input-row input[type="text"]:focus { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; }
+
+/* profile pop-out: only as tall as its contents, and scrolls if the window is short */
+:root:root:root:root .dc-pop { z-index: 1000; height: auto !important; min-height: 0 !important; bottom: auto !important; max-height: calc(100dvh - 16px); overflow-y: auto; border: 2px solid var(--border-2); border-radius: 16px 12px 18px 13px; box-shadow: 4px 4px 0 var(--sv-lilac, #c58bea); }
+
+.dc-embed { display: block; max-width: 400px; margin-top: 8px; padding: 12px; background: var(--surface); border: 2px solid var(--border-2); border-radius: 14px 11px 15px 12px; box-shadow: 3px 3px 0 var(--sv-lilac, #c58bea); color: var(--text); overflow-wrap: anywhere; }
+.dc-embed a { color: var(--link); }
+.dc-embed small { display: block; color: var(--text-2); }
+.dc-embed-video { padding: 0; overflow: hidden; aspect-ratio: 16 / 9; position: relative; }
+.dc-embed-video img, .dc-embed-video iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+.dc-embed-video button { position: absolute; inset: 0; margin: auto; width: 64px; height: 44px; background: var(--sv-pink, #f49bc8); color: var(--ink, #0e0a12); border: 2px solid var(--ink, #0e0a12); border-radius: 12px; cursor: pointer; font-size: 18px; }
+.dc-embed .dc-btn { margin-top: 8px; }

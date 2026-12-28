@@ -237,6 +237,8 @@
 
       <div class="shop-section-title">Profile Rings</div>
       <div class="shop-grid" id="shop-rings"></div>
+      <div class="shop-section-title">Name Effects</div>
+      <div class="shop-grid" id="shop-namefx"></div>
 
       <div id="ring-studio-wrap"></div>
     </div>
@@ -275,7 +277,14 @@
       card.className = 'shop-item' + (item.owned ? ' owned' : '') + (item.custom ? ' custom-item' : '');
 
       let swatch;
-      if (item.kind === 'avatar') {
+      if (item.kind === 'namefx') {
+        swatch = document.createElement('div');
+        swatch.style.cssText = 'padding:22px 0;font-size:22px;text-align:center';
+        const name = document.createElement('span');
+        name.dataset.nfx = item.value;
+        name.textContent = (CURRENT_USER && CURRENT_USER.username) || 'Your name';
+        swatch.appendChild(name);
+      } else if (item.kind === 'avatar') {
         swatch = document.createElement('div');
         swatch.className = 'shop-swatch';
         if (item.custom) swatch.textContent = '+'; else swatch.style.background = item.value;
@@ -387,8 +396,10 @@
         $('shop-banners').innerHTML = '';
         $('shop-titles').innerHTML = '';
         $('shop-rings').innerHTML = '';
+        $('shop-namefx').innerHTML = '';
         SHOP_ITEMS.forEach(item => {
-          const target = item.kind === 'avatar' ? 'shop-avatars'
+          const target = item.kind === 'namefx' ? 'shop-namefx'
+            : item.kind === 'avatar' ? 'shop-avatars'
             : item.kind === 'banner' ? 'shop-banners'
             : item.kind === 'ring' ? 'shop-rings'
             : 'shop-titles';
