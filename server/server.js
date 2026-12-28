@@ -529,7 +529,13 @@ function allShopItems() {
     { id: 'fx-storm', kind: 'namefx', label: 'Storm', price: 1500, value: 'storm' },
     { id: 'fx-inferno', kind: 'namefx', label: 'Inferno', price: 1200, value: 'inferno' },
     { id: 'fx-sakura', kind: 'namefx', label: 'Sakura', price: 900, value: 'sakura' },
-    { id: 'fx-lovestruck', kind: 'namefx', label: 'Lovestruck', price: 750, value: 'lovestruck' }
+    { id: 'fx-lovestruck', kind: 'namefx', label: 'Lovestruck', price: 750, value: 'lovestruck' },
+    { id: 'fx-eclipse', kind: 'namefx', label: 'Eclipse', price: 2500, value: 'eclipse' },
+    { id: 'fx-aurora', kind: 'namefx', label: 'Aurora', price: 2200, value: 'aurora' },
+    { id: 'fx-matrix', kind: 'namefx', label: 'Matrix', price: 1600, value: 'matrix' },
+    { id: 'fx-ocean', kind: 'namefx', label: 'Ocean', price: 1400, value: 'ocean' },
+    { id: 'fx-snow', kind: 'namefx', label: 'Snowfall', price: 1100, value: 'snow' },
+    { id: 'fx-candy', kind: 'namefx', label: 'Candy', price: 850, value: 'candy' }
   ];
 }
 function shopItemById(id) { return allShopItems().find(i => i.id === id); }
@@ -5467,8 +5473,8 @@ app.put('/api/profile/me', requireLogin, (req, res) => {
 });
 
 // ── Animated name effects (drawn by public/js/name-fx.js) ──
-const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro', 'royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck'];
-const SHOP_NAME_EFFECTS = ['royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck']; // must be bought first
+const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro', 'royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy'];
+const SHOP_NAME_EFFECTS = ['royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy']; // must be bought first
 app.get('/api/name-effects', (req, res) => {
   const out = {};
   for (const [key, record] of Object.entries(readDB().users)) {

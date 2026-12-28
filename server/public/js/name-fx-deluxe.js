@@ -82,3 +82,5 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 .nfx.nfx-lovestruck{animation:dt-move 5s linear infinite}
 @keyframes dt-move{to{background-position:var(--x) var(--y)}}
 @media (prefers-reduced-motion:reduce){.nfx.nfx-royal,.nfx.nfx-galaxy,.nfx.nfx-storm,.nfx.nfx-inferno,.nfx.nfx-sakura,.nfx.nfx-lovestruck{animation:none}}` }));
+
+document.head.appendChild(Object.assign(document.createElement('script'), { src: 'js/name-fx-extra.js' }));
