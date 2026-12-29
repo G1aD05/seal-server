@@ -673,3 +673,8 @@
 /* the profile popup is animated by js/genie.js only */
 :root:root:root:root .dc-pop { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root .dc-app .game-panel, :root:root:root:root .dc-app .game-panel * , :root:root:root:root .dc-app .game-panel *::after { animation: none !important; transition: none !important; } }
+/* Name effects must not hide the server OWNER badge's text. */
+:root:root:root:root .dc-msg .chat-username.is-owner::after {
+  content: 'OWNER' !important; color: #0e0a12 !important; -webkit-text-fill-color: #0e0a12 !important;
+  -webkit-text-stroke: 0 !important; text-shadow: none !important; filter: none !important; opacity: 1 !important;
+}
