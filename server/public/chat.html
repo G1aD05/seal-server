@@ -326,6 +326,12 @@
               <span id="chat-attach-name"></span>
               <button type="button" class="dc-icon-btn" id="chat-attach-clear" title="Remove image" aria-label="Remove image"><i data-icon="x" data-size="16"></i></button>
             </div>
+            <div class="typing-line idle dc-typing" id="typing-line" aria-live="polite">
+              <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="typing-text"></span>
+            </div>
+            <p class="dc-error hidden" id="chat-error"></p>
+            <p class="t7-room-note dc-note hidden" id="t7-room-note"></p>
             <form class="dc-input-row" id="chat-form" autocomplete="off">
               <button type="button" class="dc-input-btn hidden" id="chat-attach" title="Attach an image or GIF" aria-label="Attach an image or GIF"><i data-icon="plus" data-size="20"></i></button>
               <input type="file" id="chat-image-input" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden">
@@ -333,12 +339,6 @@
               <button type="button" class="dc-input-btn dc-gif-btn hidden" id="chat-gif-btn" title="Send a GIF" aria-label="Send a GIF">GIF</button>
               <button type="submit" class="dc-input-btn dc-send" id="chat-send" disabled title="Send" aria-label="Send"><i data-icon="send" data-size="18"></i></button>
             </form>
-            <div class="typing-line idle dc-typing" id="typing-line" aria-live="polite">
-              <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span id="typing-text"></span>
-            </div>
-            <p class="dc-error hidden" id="chat-error"></p>
-            <p class="t7-room-note dc-note hidden" id="t7-room-note"></p>
           </div>
         </div>
 

@@ -678,3 +678,18 @@
   content: 'OWNER' !important; color: #0e0a12 !important; -webkit-text-fill-color: #0e0a12 !important;
   -webkit-text-stroke: 0 !important; text-shadow: none !important; filter: none !important; opacity: 1 !important;
 }
+
+/* Notices above the message box: they unfold when they appear and fold away when they go. */
+:root:root:root:root .dc-composer :is(#typing-line, #chat-error, #t7-room-note) {
+  box-sizing: border-box; overflow: hidden; height: auto; max-height: 90px; margin: 0 0 6px; opacity: 1; visibility: visible;
+  transform-origin: bottom left;
+  transition: max-height .3s ease, margin .3s ease, padding .3s ease, opacity .25s ease, transform .35s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+}
+:root:root:root:root .dc-composer #chat-error.hidden,
+:root:root:root:root .dc-composer #t7-room-note.hidden { display: block !important; }
+:root:root:root:root .dc-composer :is(#typing-line.idle, #chat-error.hidden, #t7-room-note.hidden) {
+  max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; opacity: 0; visibility: hidden; transform: translateY(10px) scale(.94);
+  transition: max-height .3s ease, margin .3s ease, padding .3s ease, opacity .2s ease, transform .25s ease, visibility 0s .3s;
+}
+@media (prefers-reduced-motion: reduce) { :root:root:root:root .dc-composer :is(#typing-line, #chat-error, #t7-room-note) { transition: none !important; } }
+:root:root:root:root .dc-app .dc-composer { padding-bottom: 14px; } /* the typing line no longer spaces the input from the edge */

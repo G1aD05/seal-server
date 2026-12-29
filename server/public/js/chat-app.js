@@ -210,6 +210,10 @@
   function scrollToBottom() { const el = $('chat-messages'); el.scrollTop = el.scrollHeight; }
   function isNearBottom() { const el = $('chat-messages'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
   $('chat-messages').addEventListener('scroll', () => { if (isNearBottom()) $('scroll-bottom-btn').classList.add('hidden'); });
+  // A notice unfolding above the input shrinks the list: stay at the newest message if we were there.
+  let pinned = true;
+  $('chat-messages').addEventListener('scroll', () => { pinned = isNearBottom(); }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (pinned) scrollToBottom(); }).observe($('chat-messages'));
   $('scroll-bottom-btn').addEventListener('click', () => { scrollToBottom(); $('scroll-bottom-btn').classList.add('hidden'); });
 
   function showChatError(msg) { $('chat-error').textContent = msg; $('chat-error').classList.remove('hidden'); }
@@ -538,7 +542,7 @@
     const bits = [];
     if (frozen) bits.push('This room is frozen for about ' + Math.max(1, Math.ceil((rule.frozenUntil - Date.now()) / 60000)) + ' more minute(s).');
     if (rule.slow) bits.push('Slow mode: one message every ' + rule.slow + ' seconds.');
-    el.textContent = bits.join(' ');
+    if (bits.length) el.textContent = bits.join(' '); // old text stays while it animates away
     el.classList.toggle('hidden', !bits.length);
     setChatEnabled(S.enabled);
   }
@@ -1415,8 +1419,8 @@
   function renderTypingLine() {
     const line = $('typing-line'), text = $('typing-text');
     const names = Array.from(typingUsers.values()).map(t => t.name);
+    if (!names.length) { line.classList.add('idle'); return; } // keep the text so it can fade out
     text.textContent = '';
-    if (!names.length) { line.classList.add('idle'); return; }
     const bold = n => h('strong', { text: n });
     const plain = t => document.createTextNode(t);
     if (names.length === 1) text.append(bold(names[0]), plain(' is typing…'));
