@@ -495,7 +495,7 @@ const TITLES = [
 ];
 const FREE_INVENTORY = ['teal', 'banner-default', 'title-none', 'ring-none'];
 const NO_RING = { id: 'ring-none', kind: 'ring', label: 'No Ring', price: 0, value: null };
-// Rings are admin/permitted-user uploaded, so — unlike the other cosmetics —
+// Rings are user uploaded, so — unlike the other cosmetics —
 // there's no fixed in-code catalog for them; they live in db.rings and are
 // looked up alongside the fixed catalog wherever an item id needs resolving.
 function findAnyShopItem(db, id) {
@@ -600,10 +600,6 @@ function checkBadges(record) {
 // under these same names as B2 object-key prefixes when B2 is configured.
 const CUSTOM_IMAGE_SUBDIRS = { avatar: 'avatars', banner: 'banners', ring: 'rings' };
 const CUSTOM_IMAGE_EXT_BY_MIME = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
-// Rings need real alpha transparency to look right as an overlay — a JPEG
-// (no alpha channel) or a GIF (1-bit alpha at best) would show as a solid
-// square/box around the avatar, so only true transparency formats qualify.
-const RING_IMAGE_EXT_BY_MIME = { 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const MAX_CUSTOM_IMAGE_BYTES = 3 * 1024 * 1024; // 3MB
 
 // In-memory, not disk — the file goes wherever storeUpload() sends it
@@ -620,42 +616,7 @@ function customImageUploader() {
 }
 const avatarImageUpload = customImageUploader();
 const bannerImageUpload = customImageUploader();
-
-const ringImageUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_CUSTOM_IMAGE_BYTES },
-  fileFilter: (req, file, cb) => {
-    if (!RING_IMAGE_EXT_BY_MIME[file.mimetype]) return cb(new Error('Rings need transparency \u2014 please upload a PNG, WEBP or GIF.'));
-    cb(null, true);
-  }
-});
-
-// A file being a PNG/WEBP only proves the *format* supports transparency —
-// plenty of editors flatten the canvas to a solid color on export anyway,
-// which produces a perfectly valid PNG that just happens to be opaque
-// where the avatar needs to show through. This checks actual pixel alpha
-// in the center of the image (comfortably inside the RING_HOLE_RATIO
-// circle) and rejects uploads that would cover the avatar instead of
-// framing it, with an error that explains exactly what went wrong.
-const RING_ALPHA_MAX_MEAN = 40; // 0-255; tolerant of soft edges/glow, not of a solid fill
-async function validateRingTransparency(buffer) {
-  const img = sharp(buffer);
-  const meta = await img.metadata();
-  if (!meta.hasAlpha) {
-    return { ok: false, error: 'This image has no transparency channel at all \u2014 export it with a transparent background so the avatar can show through the center.' };
-  }
-  const cropFrac = 0.4; // inscribed comfortably inside the 72%-diameter hole
-  const cropW = Math.max(1, Math.round(meta.width * cropFrac));
-  const cropH = Math.max(1, Math.round(meta.height * cropFrac));
-  const left = Math.round((meta.width - cropW) / 2);
-  const top = Math.round((meta.height - cropH) / 2);
-  const { channels } = await img.extract({ left, top, width: cropW, height: cropH }).stats();
-  const alphaMean = channels[channels.length - 1].mean;
-  if (alphaMean > RING_ALPHA_MAX_MEAN) {
-    return { ok: false, error: 'The center of your ring isn\u2019t transparent enough, so it\u2019ll cover the avatar instead of framing it. Keep the area inside the template\u2019s dashed guide circle fully transparent, then re-upload.' };
-  }
-  return { ok: true };
-}
+const ringImageUpload = customImageUploader();
 
 // Best-effort cleanup — never blocks the response on a delete failure.
 function deleteOldCustomImage(urlPath, kind) {
@@ -1310,13 +1271,10 @@ function canSendAudio(username) {
   return (db.audioSenders || []).map(u => u.toLowerCase()).includes(username.toLowerCase());
 }
 
-// Same pattern as canSendAudio — admins can grant specific users permission
-// to publish Rings to the Shop without making them full admins.
+// Every signed-in user can publish Rings to the Shop. requireLogin already
+// turns away banned accounts and devices.
 function canUploadRings(username) {
-  if (!username) return false;
-  if (isAdmin(username)) return true;
-  const db = readDB();
-  return (db.ringUploaders || []).map(u => u.toLowerCase()).includes(username.toLowerCase());
+  return !!username;
 }
 
 // "Image Perms" tier: lets a user post images/GIFs in chat. Admins can grant
@@ -5265,7 +5223,7 @@ mountWorlds(app, {
   burn: typeof ledger === 'function' ? (db, kind, amount) => ledger(db, 'burned', kind, amount) : null
 });
 
-// ── Rings — a Shop category admins (or permitted users) can add to,
+// ── Rings — a Shop category any signed-in user can add to,
 // rather than a fixed in-code catalog like the other cosmetics ─────
 app.post('/api/rings', requireLogin, (req, res) => {
   if (!canUploadRings(req.session.user)) {
@@ -5281,17 +5239,7 @@ app.post('/api/rings', requireLogin, (req, res) => {
       return res.status(400).json({ error: 'Give the ring a name.' });
     }
 
-    let transparency;
-    try {
-      transparency = await validateRingTransparency(req.file.buffer);
-    } catch (imgErr) {
-      return res.status(400).json({ error: 'Couldn\u2019t read that image \u2014 try re-exporting it as a PNG.' });
-    }
-    if (!transparency.ok) {
-      return res.status(400).json({ error: transparency.error });
-    }
-
-    const ext = RING_IMAGE_EXT_BY_MIME[req.file.mimetype] || '.png';
+    const ext = CUSTOM_IMAGE_EXT_BY_MIME[req.file.mimetype];
     const filename = `ring-${crypto.randomUUID()}${ext}`;
     const imageUrl = await storeUpload(req.file.buffer, 'rings', filename, req.file.mimetype);
 

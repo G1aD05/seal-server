@@ -422,26 +422,23 @@
         const status = await API.dailyStatus();
         setDailyButtonState(status.nextClaimAt);
       } catch {}
-      if (e.detail.canUploadRings) renderRingStudio();
+      if (e.detail.canUploadRings) { ringViewer = e.detail; renderRingStudio(); }
     });
 
-    // ── Ring Studio — upload form, only shown to admins / permitted users.
+    // ── Ring Studio — upload form, shown to any signed-in user.
     // The live preview reuses the exact same overlay math the rest of the
     // site uses (applyAvatarVisual), so what you see here is really what
     // it'll look like everywhere once published.
+    let ringViewer = null;
     function renderRingStudio() {
       const wrap = $('ring-studio-wrap');
       wrap.innerHTML = `
         <div class="shop-section-title">Ring Studio</div>
         <div class="ring-studio-panel">
           <p class="admin-hint" style="margin-bottom:12px;">
-            Rings need a transparent PNG/WEBP. Download the template to see exactly how much
-            margin you have — the dashed circle is where the avatar shows through, so keep
-            that area empty and draw your design in the ring around it. Make sure your editor
-            actually exports real transparency there (not a white/solid fill) — flattening the
-            image or exporting without an alpha channel is the most common reason a ring ends up
-            covering the avatar instead of framing it. The live preview below will show you
-            exactly what'll happen before you publish.
+            Any PNG, JPG, GIF or WEBP up to 3MB works. For a ring that frames the avatar, keep the
+            center transparent. The template's dashed circle shows where the avatar sits, and the
+            live preview shows how your image will look.
             <br>
             <a href="downloads/ring-template.png" download style="color:var(--accent-2)">Download PNG template</a>
             &nbsp;·&nbsp;
@@ -455,7 +452,7 @@
             <div class="ring-studio-fields">
               <input type="text" id="ring-label-input" placeholder="Ring name" maxlength="40">
               <input type="number" id="ring-price-input" placeholder="Price in Seals" min="0" step="1" value="200">
-              <input type="file" id="ring-file-input" accept="image/png,image/webp,image/gif">
+              <input type="file" id="ring-file-input" accept="image/png,image/jpeg,image/webp,image/gif">
               <p class="form-error hidden" id="ring-studio-error"></p>
               <button class="btn-primary" style="width:auto;" id="ring-publish-btn" onclick="publishRing()" disabled>Publish Ring</button>
             </div>
@@ -507,8 +504,9 @@
       const list = $('ring-manage-list');
       list.innerHTML = 'Loading…';
       try {
-        const items = (await API.getShop()).filter(i => i.kind === 'ring');
-        if (!items.length) { list.innerHTML = '<p class="admin-hint">No rings uploaded yet.</p>'; return; }
+        // Admins see every ring so they can remove bad ones; everyone else only their own.
+        const items = (await API.getShop()).filter(i => i.kind === 'ring' && (ringViewer.isAdmin || i.uploadedBy === ringViewer.username));
+        if (!items.length) { list.innerHTML = '<p class="admin-hint">You haven\u2019t uploaded any rings yet.</p>'; return; }
         list.innerHTML = '';
         items.forEach(item => {
           const row = document.createElement('div');
