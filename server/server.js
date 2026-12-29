@@ -535,7 +535,13 @@ function allShopItems() {
     { id: 'fx-matrix', kind: 'namefx', label: 'Matrix', price: 1600, value: 'matrix' },
     { id: 'fx-ocean', kind: 'namefx', label: 'Ocean', price: 1400, value: 'ocean' },
     { id: 'fx-snow', kind: 'namefx', label: 'Snowfall', price: 1100, value: 'snow' },
-    { id: 'fx-candy', kind: 'namefx', label: 'Candy', price: 850, value: 'candy' }
+    { id: 'fx-candy', kind: 'namefx', label: 'Candy', price: 850, value: 'candy' },
+    { id: 'fx-synthwave', kind: 'namefx', label: 'Synthwave', price: 2000, value: 'synthwave' },
+    { id: 'fx-frostfire', kind: 'namefx', label: 'Frostfire', price: 1700, value: 'frostfire' },
+    { id: 'fx-lava', kind: 'namefx', label: 'Lava', price: 1500, value: 'lava' },
+    { id: 'fx-koi', kind: 'namefx', label: 'Koi Pond', price: 1300, value: 'koi' },
+    { id: 'fx-autumn', kind: 'namefx', label: 'Autumn', price: 1000, value: 'autumn' },
+    { id: 'fx-fireflies', kind: 'namefx', label: 'Fireflies', price: 900, value: 'fireflies' }
   ];
 }
 function shopItemById(id) { return allShopItems().find(i => i.id === id); }
@@ -5421,8 +5427,8 @@ app.put('/api/profile/me', requireLogin, (req, res) => {
 });
 
 // ── Animated name effects (drawn by public/js/name-fx.js) ──
-const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro', 'royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy'];
-const SHOP_NAME_EFFECTS = ['royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy']; // must be bought first
+const NAME_EFFECTS = ['void', 'gold', 'holo', 'neon', 'ember', 'frost', 'toxic', 'glitch', 'retro', 'royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy', 'synthwave', 'frostfire', 'lava', 'koi', 'autumn', 'fireflies'];
+const SHOP_NAME_EFFECTS = ['royal', 'galaxy', 'storm', 'inferno', 'sakura', 'lovestruck', 'eclipse', 'aurora', 'matrix', 'ocean', 'snow', 'candy', 'synthwave', 'frostfire', 'lava', 'koi', 'autumn', 'fireflies']; // must be bought first
 app.get('/api/name-effects', (req, res) => {
   const out = {};
   for (const [key, record] of Object.entries(readDB().users)) {

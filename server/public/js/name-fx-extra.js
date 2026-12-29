@@ -50,6 +50,8 @@
   decorate();
 })();
 
+document.head.appendChild(Object.assign(document.createElement('script'), { src: 'js/name-fx-new.js' }));
+
 // extra-textures
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
 .nfx.nfx-eclipse{background:url(/nfx/eclipse.jpg) 0 0/80px 80px;-webkit-background-clip:text;background-clip:text;--x:80px;--y:0px;animation:mx-move 9s linear infinite}
