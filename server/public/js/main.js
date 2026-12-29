@@ -1061,9 +1061,24 @@ function subscribeBanner() {
 // never shows again on this browser, until the admin publishes a new one) ──
 const POPUP_DISMISSED_KEY = 'seal_dismissed_popup_id';
 
+// Markdown for the pop-up, using the same safe renderer as the AI page (text only, no raw HTML).
+// It's loaded on first use; the plain text shows until then, or if it fails to load.
+function renderPopupText(text) {
+  const box = $('popup-text');
+  box.classList.remove('md');
+  box.textContent = text;
+  box.dataset.source = text;
+  const draw = () => { if (window.SealMD && box.dataset.source === text) window.SealMD.render(box, text); };
+  if (window.SealMD) return draw();
+  const script = document.createElement('script');
+  script.src = '/js/seal-md.js';
+  script.onload = draw;
+  document.head.appendChild(script);
+}
+
 function showPopupModal(popup) {
   $('popup-title').textContent = popup.title || 'Update';
-  $('popup-text').textContent = popup.text;
+  renderPopupText(popup.text);
   $('popup-overlay').classList.remove('hidden');
 }
 function dismissPopup() {

@@ -3137,3 +3137,10 @@ html[data-site-theme="neon"] { --bg:#05060f; --bg-2:#0a0c1c; --bg-3:#10132b; --b
 
 /* ring-squish-fix: rings are wider than the avatar, so the site-wide img max-width must not apply */
 img.avatar-ring-overlay { max-width: none; max-height: none; }
+
+/* Markdown inside the update pop-up */
+.popup-text.md { white-space: normal; text-align: left; max-height: 60vh; overflow: auto; overflow-wrap: anywhere; }
+.popup-text.md > :first-child { margin-top: 0; }
+.popup-text.md > :last-child { margin-bottom: 0; }
+.popup-text.md ul, .popup-text.md ol { padding-left: 22px; }
+.popup-text.md a { color: var(--accent); text-decoration: underline; }
