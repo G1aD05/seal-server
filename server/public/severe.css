@@ -395,9 +395,9 @@
   :root[data-theme="light"] { --side-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='48' viewBox='0 0 8 48'%3E%3Cpath d='M4 0 Q8 6 4 12 T4 24 T4 36 T4 48' fill='none' stroke='%23c58bea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
           --side-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 12 A10 10 0 0 1 12 2' fill='none' stroke='%23c58bea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
   /* the header's wave starts where the sidebar ends, on the top of a wave so the round corner runs straight into it */
-  body:has(> .dock) .site-header::before, body:has(> .dock) .site-header::after { left: var(--side-w) !important; -webkit-mask-position: -6px 0; mask-position: -6px 0; }
+  body:has(> .dock) .site-header::before, body:has(> .dock) .site-header::after { left: var(--side-w) !important; -webkit-mask-position: -6px 0 !important; mask-position: -6px 0 !important; }
   body:has(> .dock) .site-header::after { background-position: -6px 0 !important; }
-  html.in-cloak body:has(> .dock) .site-header::before, html.in-cloak body:has(> .dock) .site-header::after { left: 0 !important; -webkit-mask-position: 0 0; mask-position: 0 0; background-position: 0 0 !important; }
+  html.in-cloak body:has(> .dock) .site-header::before, html.in-cloak body:has(> .dock) .site-header::after { left: 0 !important; -webkit-mask-position: 0 0 !important; mask-position: 0 0 !important; background-position: 0 0 !important; }
   :root:root:root:root body > .dock {
     top: calc(var(--banner-h) + var(--header-h) - 1px);
     border-right: 0;

@@ -557,6 +557,25 @@ const BADGES = [
   { id: 'badge-dedicated-player', label: 'Dedicated Player', icon: '\u{1F3AE}', desc: 'Logged 30+ minutes of verified playtime' },
   { id: 'badge-chatterbox',       label: 'Chatterbox',       icon: '\u{1F4AC}', desc: 'Sent 25+ chat messages' },
   { id: 'badge-loyal',            label: 'Loyal',            icon: '\u{1F501}', desc: 'Claimed your daily Seals 5+ times' },
+  { id: 'badge-seasoned', label: 'Seasoned', icon: '\u{1F9ED}', desc: 'Account is 100+ days old' },
+  { id: 'badge-elder', label: 'Seal Elder', icon: '\u{1F9AD}', desc: 'Account is a year old' },
+  { id: 'badge-talkative', label: 'Talkative', icon: '\u{1F5E3}\u{FE0F}', desc: 'Sent 250+ chat messages' },
+  { id: 'badge-motormouth', label: 'Motormouth', icon: '\u{1F4E3}', desc: 'Sent 1,000+ chat messages' },
+  { id: 'badge-gamer', label: 'Gamer', icon: '\u{1F579}\u{FE0F}', desc: 'Logged 5+ hours of verified playtime' },
+  { id: 'badge-marathoner', label: 'Marathoner', icon: '\u{1F3C3}', desc: 'Logged 24+ hours of verified playtime' },
+  { id: 'badge-streak-week', label: 'On Fire', icon: '\u{1F525}', desc: 'Claimed daily Seals 7 days in a row' },
+  { id: 'badge-streak-month', label: 'Unstoppable', icon: '\u{26A1}', desc: 'Claimed daily Seals 30 days in a row' },
+  { id: 'badge-devoted', label: 'Devoted', icon: '\u{1F49C}', desc: 'Claimed your daily Seals 50+ times' },
+  { id: 'badge-saver', label: 'Saver', icon: '\u{1F4B0}', desc: 'Held 1,000 Seals at once' },
+  { id: 'badge-tycoon', label: 'Seal Tycoon', icon: '\u{1F48E}', desc: 'Held 10,000 Seals at once' },
+  { id: 'badge-big-spender', label: 'Big Spender', icon: '\u{1F4B8}', desc: 'Made 10+ Shop purchases' },
+  { id: 'badge-hoarder', label: 'Hoarder', icon: '\u{1F4E6}', desc: 'Own 25+ shop items' },
+  { id: 'badge-flashy', label: 'Flashy', icon: '\u{1F31F}', desc: 'Own a Shop name effect' },
+  { id: 'badge-effect-collector', label: 'Effect Collector', icon: '\u{1F308}', desc: 'Own 5+ Shop name effects' },
+  { id: 'badge-curator', label: 'Curator', icon: '\u{2B50}', desc: 'Favorited 5+ games' },
+  { id: 'badge-storyteller', label: 'Storyteller', icon: '\u{1F4DD}', desc: 'Wrote a profile bio' },
+  { id: 'badge-ring-maker', label: 'Ring Maker', icon: '\u{1F48D}', desc: 'Published a profile ring' },
+  { id: 'badge-trendsetter', label: 'Trendsetter', icon: '\u{1F451}', desc: 'Someone bought your ring' },
   { id: 'badge-staff',            label: 'Staff',            icon: '\u{1F6E1}\uFE0F', desc: 'Site admin' }
 ];
 const MAX_FEATURED_BADGES = 3;
@@ -579,6 +598,8 @@ function checkBadges(record) {
   const stats = record.stats;
   const ageMs = Date.now() - new Date(record.createdAt).getTime();
   const owned = new Set(record.inventory);
+  const ageDays = ageMs / (24 * 60 * 60 * 1000);
+  const effects = record.inventory.filter(id => String(id).startsWith('fx-')).length;
   let changed = false;
   const maybeAward = (id, condition) => {
     if (condition && !record.badges[id]) {
@@ -597,6 +618,25 @@ function checkBadges(record) {
   maybeAward('badge-dedicated-player', stats.lifetimePlaySeconds >= 30 * 60);
   maybeAward('badge-chatterbox', stats.chatMessageCount >= 25);
   maybeAward('badge-loyal', stats.totalDailyClaims >= 5);
+  maybeAward('badge-seasoned', ageDays >= 100);
+  maybeAward('badge-elder', ageDays >= 365);
+  maybeAward('badge-talkative', stats.chatMessageCount >= 250);
+  maybeAward('badge-motormouth', stats.chatMessageCount >= 1000);
+  maybeAward('badge-gamer', stats.lifetimePlaySeconds >= 5 * 3600);
+  maybeAward('badge-marathoner', stats.lifetimePlaySeconds >= 24 * 3600);
+  maybeAward('badge-streak-week', (record.bestDailyStreak || 0) >= 7);
+  maybeAward('badge-streak-month', (record.bestDailyStreak || 0) >= 30);
+  maybeAward('badge-devoted', stats.totalDailyClaims >= 50);
+  maybeAward('badge-saver', record.seals >= 1000);
+  maybeAward('badge-tycoon', record.seals >= 10000);
+  maybeAward('badge-big-spender', stats.totalPurchases >= 10);
+  maybeAward('badge-hoarder', record.inventory.length >= 25);
+  maybeAward('badge-flashy', effects >= 1);
+  maybeAward('badge-effect-collector', effects >= 5);
+  maybeAward('badge-curator', (record.favorites || []).length >= 5);
+  maybeAward('badge-storyteller', !!(record.profile && record.profile.bio));
+  maybeAward('badge-ring-maker', (stats.ringsPublished || 0) >= 1);
+  maybeAward('badge-trendsetter', (stats.ringSales || 0) >= 1);
   maybeAward('badge-staff', isAdmin(record.username));
   return changed;
 }
@@ -823,6 +863,19 @@ function readDB() {
   if (!db.customize || typeof db.customize !== 'object') { db.customize = { background: null, elements: {} }; changed = true; }
   if (!db.customize.elements || typeof db.customize.elements !== 'object') { db.customize.elements = {}; changed = true; }
   if (!Array.isArray(db.rings)) { db.rings = []; changed = true; }
+  // Ring Maker / Trendsetter: count rings published and sold before these badges existed. Runs once.
+  if (!db.ringStatsBackfilled) {
+    for (const ring of db.rings) {
+      const maker = db.users[String(ring.uploadedBy || '').toLowerCase()];
+      if (!maker || !maker.stats) continue;
+      maker.stats.ringsPublished = (maker.stats.ringsPublished || 0) + 1;
+      const sales = Object.values(db.users).filter(u => u !== maker && (u.inventory || []).includes(ring.id)).length;
+      if (sales) maker.stats.ringSales = (maker.stats.ringSales || 0) + sales;
+      checkBadges(maker);
+    }
+    db.ringStatsBackfilled = true;
+    changed = true;
+  }
   if (!Array.isArray(db.profileComments)) { db.profileComments = []; changed = true; }
   if (market.ensureMarket(db)) changed = true;
   // One-time migration for installs from before the games folder was
@@ -3948,6 +4001,14 @@ app.get('/api/admin/audit-log', requireTier4, (req, res) => {
 });
 
 // ── admin: Tier 3 can hand out Seals directly ──────────────────────
+// Rules for Tier 3 (Tier 4 and above are not limited): no giving to yourself,
+// a maximum per gift, and a maximum per admin per day (UTC).
+const T3_MAX_GIFT = 500;
+const T3_DAILY_GIFT_CAP = 2000;
+function t3GiftedToday(db, username) {
+  const g = (db.tier3Gifts || {})[username.toLowerCase()];
+  return g && g.day === t2Today() ? g.total : 0;
+}
 app.post('/api/admin/give-seals', requireTier3, (req, res) => {
   const { username: rawUsername, amount: rawAmount } = req.body || {};
   const username = String(rawUsername || '').trim();
@@ -3960,6 +4021,16 @@ app.post('/api/admin/give-seals', requireTier3, (req, res) => {
   const db = readDB();
   const record = db.users[username.toLowerCase()];
   if (!record) return res.status(404).json({ error: 'No account with that username exists.' });
+
+  const me = req.session.user;
+  if (!isTier4(me)) {
+    if (record.username.toLowerCase() === me.toLowerCase()) return res.status(403).json({ error: 'Rule: you can\u2019t give Seals to yourself.' });
+    if (amount > T3_MAX_GIFT) return res.status(400).json({ error: `Rule: Tier 3 can give at most ${T3_MAX_GIFT} Seals at a time.` });
+    const used = t3GiftedToday(db, me);
+    if (used + amount > T3_DAILY_GIFT_CAP) return res.status(400).json({ error: `Rule: daily limit is ${T3_DAILY_GIFT_CAP} Seals (${used} used today).` });
+    db.tier3Gifts = db.tier3Gifts || {};
+    db.tier3Gifts[me.toLowerCase()] = { day: t2Today(), total: used + amount };
+  }
 
   record.seals = Math.round((record.seals + amount) * 100) / 100;
   ledger(db, amount > 0 ? 'minted' : 'burned', 'admin', Math.abs(amount));
@@ -5207,7 +5278,11 @@ app.post('/api/shop/buy', requireLogin, (req, res) => {
 
   if (item.kind === 'ring' && item.uploadedBy && item.uploadedBy.toLowerCase() !== req.session.user.toLowerCase()) {
     const uploaderRecord = db.users[item.uploadedBy.toLowerCase()];
-    if (uploaderRecord) addNotification(uploaderRecord, `${req.session.user} bought your ring \u201c${item.label}\u201d!`);
+    if (uploaderRecord) {
+      addNotification(uploaderRecord, `${req.session.user} bought your ring \u201c${item.label}\u201d!`);
+      uploaderRecord.stats.ringSales = (uploaderRecord.stats.ringSales || 0) + 1;
+      checkBadges(uploaderRecord);
+    }
   }
 
   writeDB(db);
@@ -5260,6 +5335,9 @@ app.post('/api/rings', requireLogin, (req, res) => {
     const db = readDB();
     db.rings = db.rings || [];
     db.rings.push(ring);
+    const maker = db.users[req.session.user.toLowerCase()];
+    maker.stats.ringsPublished = (maker.stats.ringsPublished || 0) + 1;
+    checkBadges(maker);
     writeDB(db);
     res.status(201).json(ring);
   });
