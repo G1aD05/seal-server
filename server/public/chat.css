@@ -643,3 +643,16 @@
 :root:root:root:root .dc-pop > .dc-pop-body { display: block !important; width: auto; }
 /* sent messages */
 :root:root:root:root .dc-msg .chat-text { font-family: 'Nunito', system-ui, sans-serif; font-size: 15.5px; }
+
+/* ── chat minigames ── */
+.game-panel { flex: none; max-height: 60%; overflow: auto; margin: 8px 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
+.game-panel.hidden { display: none; }
+.game-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-player { padding: 2px 10px; border-radius: 99px; background: var(--bg-3); border: 1px solid var(--border-2); }
+.game-grid { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
+.game-grid.c4 { grid-template-columns: repeat(7, 34px); }
+.game-cell { height: 48px; padding: 0; font-size: 24px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--bg-3); color: var(--text); cursor: pointer; }
+.c4 .game-cell { height: 34px; border-radius: 50%; }
+.game-cell:disabled { cursor: default; }
+.game-panel .p0 { color: var(--accent); }
+.game-panel .p1 { color: #c58bea; }

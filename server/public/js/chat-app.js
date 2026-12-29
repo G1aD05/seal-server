@@ -611,6 +611,7 @@
     S.room = roomId;
     LS.set('seal-chat-room', roomId);
     if (S.stream) { S.stream.close(); S.stream = null; }
+    window.SealGames?.clear();
     stopMyTyping(); clearTypingUsers(); clearReply(); setPins(false); closeNav();
     resetMessages();
     updateChatHeader(); setChatEnabled(S.enabled); updateRoomNote();
@@ -642,6 +643,7 @@
   function subscribeChat(roomId) {
     const es = new EventSource('/api/chat/stream?room=' + encodeURIComponent(roomId));
     S.stream = es;
+    window.SealGames?.attach(es, roomId);
     es.addEventListener('typing', e => { const { username, typing } = JSON.parse(e.data); setTypingUser(username, typing); });
     es.addEventListener('message', e => {
       const msg = JSON.parse(e.data);

@@ -29,6 +29,7 @@ const market = require('./market');
 const adminAbuse = require('./admin-abuse');
 const tier7 = require('./tier7');
 const unread = require('./unread');
+const minigames = require('./minigames');
 const goatPowers = require('./goat-powers');
 const schoolSafe = require('./school-safe');
 const servers = require('./servers');
@@ -2756,6 +2757,20 @@ app.post('/api/admin/reports/:id/resolve', requireTier3, (req, res) => {
   writeDB(db);
   notifyOnlineTier3('admin-notify', { kind: 'reports-changed' });
   res.json(r);
+});
+
+minigames.mount(app, {
+  requireLogin, broadcastChat, isAdmin,
+  accessError: (roomId, user) => chatRoomAccessError(readDB(), roomId, user),
+  // Same people who can't post a message can't play.
+  postError: (roomId, user) => {
+    const db = readDB();
+    const record = db.users[user.toLowerCase()];
+    const blocked = !record || isMuted(record) || tier7.isShadowMuted(db, user, Date.now()) ||
+      (isDmRoom(roomId) && !areFriends(db, ...dmParticipants(roomId))) ||
+      (tier7.roomRule(db, roomId, Date.now()).frozen && !isTier3(user)); // Chat Freeze
+    return blocked ? { status: 403, error: 'You can\u2019t play in this chat right now.' } : null;
+  }
 });
 
 unread.mount(app, { readDB, writeDB, requireLogin, canSee: tier7.canSeeMessage });
