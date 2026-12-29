@@ -645,7 +645,7 @@
 :root:root:root:root .dc-msg .chat-text { font-family: 'Nunito', system-ui, sans-serif; font-size: 15.5px; }
 
 /* ── chat minigames ── (long prefix beats the chat-wide button reset) */
-:root:root:root:root .dc-app .game-panel { flex: none; align-self: flex-start; width: fit-content; min-width: min(340px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: 65%; overflow: auto; margin: 10px 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); color: var(--text); border: 2px solid var(--border-2); border-radius: 16px 12px 18px 13px; box-shadow: 4px 4px 0 var(--sv-lilac, #c58bea); animation: game-in .45s cubic-bezier(.34,1.56,.64,1); }
+:root:root:root:root .dc-app .game-panel { flex: none; align-self: flex-start; width: fit-content; min-width: min(340px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: 80%; overflow: auto; margin: 10px 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); color: var(--text); border: 2px solid var(--border-2); border-radius: 16px 12px 18px 13px; box-shadow: 4px 4px 0 var(--sv-lilac, #c58bea); animation: game-in .45s cubic-bezier(.34,1.56,.64,1); }
 :root:root:root:root .dc-app .game-panel.hidden { display: none; }
 :root:root:root:root .dc-app .game-panel .game-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 :root:root:root:root .dc-app .game-panel .game-player { padding: 3px 12px; font-weight: 700; background: var(--bg-3); border: 2px solid currentColor; border-radius: 10px 8px 12px 9px; }
