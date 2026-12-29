@@ -25,17 +25,18 @@ function view(g) {
 
 function wins(board, i, { cols, rows, line }) {
   const x = i % cols, y = Math.floor(i / cols);
-  return [[1, 0], [0, 1], [1, 1], [1, -1]].some(([dx, dy]) => {
-    let n = 1;
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const cells = [i];
     for (const s of [1, -1]) {
       for (let k = 1; ; k++) {
         const a = x + dx * k * s, b = y + dy * k * s;
         if (a < 0 || b < 0 || a >= cols || b >= rows || board[b * cols + a] !== board[i]) break;
-        n++;
+        cells.push(b * cols + a);
       }
     }
-    return n >= line;
-  });
+    if (cells.length >= line) return cells;
+  }
+  return null;
 }
 
 function reset(g) {
@@ -44,6 +45,7 @@ function reset(g) {
   g.picks = {};
   g.turn = 0;
   g.winner = null;
+  g.line = null;
   g.status = g.players.length === 2 ? 'playing' : 'waiting';
 }
 
@@ -75,7 +77,8 @@ function play(g, seat, move) {
     i += y * size.cols;
   } else if (i >= g.board.length || g.board[i] !== null) return 'That square is taken.';
   g.board[i] = seat;
-  if (wins(g.board, i, size)) { g.status = 'over'; g.winner = g.players[seat]; }
+  g.line = wins(g.board, i, size);
+  if (g.line) { g.status = 'over'; g.winner = g.players[seat]; }
   else if (g.board.every(c => c !== null)) g.status = 'over';
   else g.turn = 1 - seat;
   return null;

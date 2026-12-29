@@ -2,11 +2,13 @@
 window.SealGames = (() => {
   const NAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect Four', rps: 'Rock Paper Scissors' };
   const MARKS = { ttt: ['✕', '○'], c4: ['●', '●'] };
+  const ICONS = { ttt: '❌', c4: '🔴', rps: '✂️' };
   let room = null, game = null, error = '', menu = false, version = 0;
+  let drawn = []; // board as last painted, so only new pieces animate
 
   const me = () => (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.username || CURRENT_USER.user)) || '';
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const button = (text, fn, cls = 'dc-mini-btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+  const button = (text, fn, cls = 'game-btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
   async function send(action, extra) {
     const at = room;
@@ -56,10 +58,14 @@ window.SealGames = (() => {
     const myTurn = game.status === 'playing' && game.players[game.turn] === me();
     game.board.forEach((v, i) => {
       const b = button(v === null ? '' : MARKS[game.kind][v], () => send('move', { move: game.kind === 'c4' ? i % cols : i }), 'game-cell' + (v === null ? '' : ' p' + v));
+      if (v !== null && drawn[i] !== game.id + v) b.classList.add('new');
+      if (game.line?.includes(i)) b.classList.add('win');
+      b.style.setProperty('--row', Math.floor(i / cols) + 1);
       b.setAttribute('aria-label', `Row ${Math.floor(i / cols) + 1}, column ${i % cols + 1}${v === null ? '' : ', ' + game.players[v]}`);
       b.disabled = !myTurn || (game.kind === 'ttt' && v !== null);
       grid.append(b);
     });
+    drawn = game.board.map(v => v === null ? null : game.id + v);
     return grid;
   }
 
@@ -71,7 +77,7 @@ window.SealGames = (() => {
     if (menu && (!game || game.status === 'over')) {
       const row = el('div', 'game-row');
       row.append(el('strong', '', 'Start a game:'));
-      for (const [kind, name] of Object.entries(NAMES)) row.append(button(name, () => send('start', { kind })));
+      for (const [kind, name] of Object.entries(NAMES)) row.append(button(ICONS[kind] + ' ' + name, () => send('start', { kind }), 'game-btn game-pick'));
       panel.append(row);
     }
     if (game) {

@@ -151,12 +151,13 @@
   function closeFloating() {
     $('server-menu').classList.add('hidden');
     $('server-menu-btn').setAttribute('aria-expanded', 'false');
+    window.SealGenie.close();
     $('dc-popover-root').textContent = '';
     document.querySelectorAll('.chat-picker').forEach(p => p.remove());
     setPins(false);
   }
   document.addEventListener('mousedown', e => {
-    if (!e.target.closest('#server-menu, #server-menu-btn, .dc-pop, .dc-mem')) { $('server-menu').classList.add('hidden'); $('server-menu-btn').setAttribute('aria-expanded', 'false'); $('dc-popover-root').textContent = ''; }
+    if (!e.target.closest('#server-menu, #server-menu-btn, .dc-pop, .dc-mem')) { $('server-menu').classList.add('hidden'); $('server-menu-btn').setAttribute('aria-expanded', 'false'); window.SealGenie.close(); }
     if (!e.target.closest('.chat-picker, .chat-actions')) document.querySelectorAll('.chat-picker').forEach(p => p.remove());
     if (!e.target.closest('#chat-pinbar, #chat-pinbar-toggle')) setPins(false);
     if (!e.target.closest('#gif-picker, #chat-gif-btn')) closeGifPicker();
@@ -1051,6 +1052,7 @@
     const w = 240, hgt = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left - w - 8 >= 8 ? r.left - w - 8 : r.right + 8)) + 'px';
     pop.style.top = Math.max((document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0) + 8, Math.min(window.innerHeight - hgt - 8, r.top)) + 'px';
+    window.SealGenie.open(pop, r);
   }
 
   /* ───────────────────────────────── modals ───────────────────────────────── */
