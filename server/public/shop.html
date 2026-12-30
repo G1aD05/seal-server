@@ -13,6 +13,7 @@
   <script src="/js/cmdbar.js" defer></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="severe.css">
+  <script src="/js/themes.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
 
   <script src="/js/seal-log.js" data-capture-errors></script>
@@ -226,6 +227,9 @@
       </div>
       <p class="form-error hidden" id="shop-error" style="margin-bottom:16px;"></p>
 
+      <div class="shop-section-title">Site Themes</div>
+      <div class="shop-grid" id="shop-themes"></div>
+
       <div class="shop-section-title">Avatar Colors</div>
       <div class="shop-grid" id="shop-avatars"></div>
 
@@ -277,7 +281,13 @@
       card.className = 'shop-item' + (item.owned ? ' owned' : '') + (item.custom ? ' custom-item' : '');
 
       let swatch;
-      if (item.kind === 'namefx') {
+      if (item.kind === 'theme') {
+        const c = SealThemes.list[item.value].c;
+        swatch = document.createElement('div');
+        swatch.className = 'shop-banner-swatch';
+        swatch.style.cssText = `background:linear-gradient(135deg,${c[0]} 40%,${c[3]});color:${c[6]};display:flex;align-items:center;justify-content:center;font:800 22px ui-monospace,monospace`;
+        swatch.textContent = { matrix: '1 0 1 1 0', space: '✦ · ✧ · ✦', blossom: '✿ ❀ ✿', abyss: '○ ◯ ∘ ○', embers: '· • ˙ • ·', terminal: '>_ run', arcade: '▲ ■ ● ▶', paper: '✎ doodle', vapor: 'A E S T H', storm: '⚡ ╱ ╱ ╱' }[item.value];
+      } else if (item.kind === 'namefx') {
         swatch = document.createElement('div');
         swatch.style.cssText = 'padding:22px 0;font-size:22px;text-align:center';
         const name = document.createElement('span');
@@ -326,6 +336,12 @@
           tag.href = '#';
           tag.style.pointerEvents = 'none';
           tag.textContent = 'Owned';
+        }
+        if (item.kind === 'theme') { // wear it straight from the shop
+          const on = SealThemes.get() === item.value;
+          tag.style.pointerEvents = 'auto';
+          tag.textContent = on ? 'In use (click to turn off)' : 'Use theme';
+          tag.addEventListener('click', e => { e.preventDefault(); SealThemes.set(on ? 'severe' : item.value); loadShop(); });
         }
         card.appendChild(tag);
       } else {
@@ -392,13 +408,15 @@
     async function loadShop() {
       try {
         SHOP_ITEMS = await API.getShop();
+        $('shop-themes').innerHTML = '';
         $('shop-avatars').innerHTML = '';
         $('shop-banners').innerHTML = '';
         $('shop-titles').innerHTML = '';
         $('shop-rings').innerHTML = '';
         $('shop-namefx').innerHTML = '';
         SHOP_ITEMS.forEach(item => {
-          const target = item.kind === 'namefx' ? 'shop-namefx'
+          const target = item.kind === 'theme' ? 'shop-themes'
+            : item.kind === 'namefx' ? 'shop-namefx'
             : item.kind === 'avatar' ? 'shop-avatars'
             : item.kind === 'banner' ? 'shop-banners'
             : item.kind === 'ring' ? 'shop-rings'

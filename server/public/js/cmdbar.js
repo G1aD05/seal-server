@@ -502,7 +502,10 @@
     '::-webkit-scrollbar-thumb:active{background:var(--sv-pink,#f49bc8);background-clip:padding-box}' +
     '@media (max-width:520px){.layer{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}.panel{border-radius:16px}.foot .desk{display:none}}' +
     '@media (hover:none){.foot .desk{display:none}}' +
-    '@media (hover:hover) and (min-width:521px){.foot .touch{display:none}}';
+    '@media (hover:hover) and (min-width:521px){.foot .touch{display:none}}' +
+    '.foot b,button.kbd{display:inline-block;min-width:20px;box-sizing:border-box;text-align:center;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--cb-text);padding:4px 6px;margin-right:3px;border:1px solid var(--cb-border);border-radius:6px;background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.02));box-shadow:0 3px 0 var(--cb-border),inset 0 1px 0 rgba(255,255,255,.14);vertical-align:1px}' +
+    'button.kbd{margin:0;cursor:pointer;transition:transform .08s,box-shadow .08s}' +
+    'button.kbd:active{transform:translateY(3px);box-shadow:0 0 0 var(--cb-border),inset 0 1px 0 rgba(255,255,255,.14)}';
 
   /* ───────────── the bar ───────────── */
   var host = null, root = null, el = {};
@@ -535,8 +538,8 @@
           '</div>' +
           '<div class="log" aria-live="polite"></div>' +
         '</div>' +
-        '<div class="foot"><span class="desk"><b>↑↓</b> choose</span><span class="desk"><b>Tab</b> switch mode</span>' +
-          '<span><b>Enter</b> <span class="lbl">run</span></span><span class="desk newtab"><b>Shift+Enter</b> new proxy tab</span>' +
+        '<div class="foot"><span class="desk"><b>↑</b><b>↓</b> choose</span><span class="desk"><b>Tab</b> switch mode</span>' +
+          '<span><b>Enter</b> <span class="lbl">run</span></span><span class="desk newtab"><b>Shift</b><b>Enter</b> new proxy tab</span>' +
           '<span class="desk"><b>:</b> actions</span><span class="touch">Swipe down from the top of any page to open this</span></div>' +
       '</div>';
     root.append(style, layer);

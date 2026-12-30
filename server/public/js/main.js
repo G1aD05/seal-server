@@ -1287,6 +1287,10 @@ function buildSettingsModal() {
       </div>
 
       <div id="settings-tab-prefs" class="tab-content">
+        <label class="field-label">Theme</label>
+        <div class="theme-picks">${Object.entries(window.SealThemes ? SealThemes.list : {}).filter(([id, t]) => !t.shop || id === SealThemes.get()).map(([id, t]) =>
+          `<button type="button" class="theme-pick" data-pick="${id}" aria-pressed="${id === SealThemes.get()}" onclick="pickTheme('${id}')"><i style="background:linear-gradient(135deg, ${t.c ? t.c[6] + ' 50%, ' + t.c[7] : '#f49bc8 50%, #c58bea'} 50%)"></i>${t.name}</button>`).join('')}</div>
+        <div class="admin-divider"></div>
         <label class="check settings-check">
           <input type="checkbox" id="autoplay-toggle" checked onchange="toggleAutoplay()">
           Auto-play sounds people send me (skips the confirmation prompt)
@@ -1309,6 +1313,30 @@ $('autoplay-toggle').checked =
   $('file-upload-input').addEventListener('change', handleFileUploadChange);
 }
 
+// Bought themes join the free ones once the shop says they're owned.
+async function addOwnedThemes() {
+  const box = document.querySelector('.theme-picks');
+  if (!box) return;
+  try {
+    for (const item of await API.getShop()) {
+      if (item.kind !== 'theme' || !item.owned || box.querySelector(`[data-pick="${item.value}"]`)) continue;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'theme-pick'; b.dataset.pick = item.value;
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => pickTheme(item.value);
+      const dot = document.createElement('i');
+      dot.style.background = SealThemes.list[item.value].c[6];
+      b.append(dot, item.label);
+      box.appendChild(b);
+    }
+  } catch {}
+}
+
+function pickTheme(id) {
+  SealThemes.set(id);
+  document.querySelectorAll('.theme-pick').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === id));
+}
+
 function switchSettingsTab(tab) {
   document.querySelectorAll('#settings-overlay .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('#settings-overlay .tab-content').forEach(t => t.classList.remove('active'));
@@ -1318,6 +1346,7 @@ function switchSettingsTab(tab) {
 async function openSettings() {
   buildSettingsModal();
   $('settings-overlay').classList.remove('hidden');
+  addOwnedThemes();
 
   const permitted = !!(CURRENT_USER && (CURRENT_USER.isAdmin || CURRENT_USER.canSendAudio));
   $('audio-permitted').classList.toggle('hidden', !permitted);
