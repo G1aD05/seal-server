@@ -69,9 +69,41 @@ window.SealGames = (() => {
     return grid;
   }
 
-  function render() {
+  // Morph the panel between states (closed, picker, board) instead of letting it snap.
+  let shownView = '', shownState = '', morph = null, folded = false;
+  const SPRING = 'cubic-bezier(.34,1.3,.5,1)';
+  function render(instant) {
     const panel = document.getElementById('game-panel');
     if (!panel) return;
+    const view = game ? 'game:' + game.id + (folded ? ':folded' : '') : menu ? 'menu' : error ? 'error' : '';
+    // The mover gets each update twice (request reply, then live stream). Redrawing the same
+    // board would replace the falling disc and cut its animation short.
+    const state = JSON.stringify([view, game, menu, error]);
+    if (state === shownState && !instant) return;
+    shownState = state;
+    if (view === shownView && !instant) { if (view) paint(panel); return; } // don't cut off a morph in progress
+    const from = panel.classList.contains('hidden') ? null : { width: panel.offsetWidth, height: panel.offsetHeight };
+    morph?.cancel(); // measured first, so an interrupted morph carries on from where it was
+    morph = null;
+    shownView = view;
+    const animate = !instant && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const size = s => ({ width: s.width + 'px', minWidth: s.width + 'px', height: s.height + 'px', overflow: 'hidden' });
+    const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', opacity: 0, overflow: 'hidden', transform: 'scale(.9)' };
+    if (!view && from && animate) { // closing: fold the old contents away, then empty it
+      const anim = morph = panel.animate([{ height: from.height + 'px', overflow: 'hidden', opacity: 1 }, shut], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+      anim.onfinish = () => { panel.classList.add('hidden'); panel.replaceChildren(); anim.cancel(); };
+      return;
+    }
+    paint(panel);
+    if (!view || !animate) return;
+    const to = { width: panel.offsetWidth, height: panel.offsetHeight };
+    morph = panel.animate(from ? [size(from), size(to)] : [shut, { height: to.height + 'px', overflow: 'hidden', opacity: 1, transform: 'none' }], { duration: 420, easing: SPRING });
+    for (const child of panel.children) {
+      child.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 320, delay: 60, easing: 'ease-out', fill: 'backwards' });
+    }
+  }
+
+  function paint(panel) {
     panel.replaceChildren();
     panel.classList.toggle('hidden', !game && !menu && !error);
     if (menu && (!game || game.status === 'over')) {
@@ -97,7 +129,10 @@ window.SealGames = (() => {
       if (!mine && me() && game.players.length < 2) actions.append(button('Join game', () => send('join')));
       if (mine && game.status === 'over') actions.append(button('Rematch', () => send('rematch')));
       if (mine) actions.append(button(game.status === 'over' ? 'Close' : 'End game', () => send('leave')));
-      panel.append(head, who, board(), actions);
+      actions.append(button(folded ? 'Show board' : 'Hide board', () => { folded = !folded; render(); }));
+      panel.append(head, who);
+      if (!folded) panel.append(board());
+      panel.append(actions);
     }
     if (error) panel.append(el('p', 'dc-error', error));
   }
@@ -124,7 +159,7 @@ window.SealGames = (() => {
   setup();
 
   return {
-    clear() { room = null; game = null; error = ''; menu = false; render(); },
+    clear() { room = null; game = null; error = ''; menu = false; render(true); },
     attach(stream, roomId) {
       room = roomId;
       stream.addEventListener('open', refresh); // also catches up after a reconnect

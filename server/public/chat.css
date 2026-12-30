@@ -645,7 +645,7 @@
 :root:root:root:root .dc-msg .chat-text { font-family: 'Nunito', system-ui, sans-serif; font-size: 15.5px; }
 
 /* ── chat minigames ── (long prefix beats the chat-wide button reset) */
-:root:root:root:root .dc-app .game-panel { flex: none; align-self: flex-start; width: fit-content; min-width: min(340px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: 80%; overflow: auto; margin: 10px 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); color: var(--text); border: 2px solid var(--border-2); border-radius: 16px 12px 18px 13px; box-shadow: 4px 4px 0 var(--sv-lilac, #c58bea); animation: game-in .45s cubic-bezier(.34,1.56,.64,1); }
+:root:root:root:root .dc-app .game-panel { flex: none; align-self: flex-start; width: fit-content; min-width: min(340px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: 80%; overflow: auto; margin: 10px 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); color: var(--text); border: 2px solid var(--border-2); border-radius: 16px 12px 18px 13px; box-shadow: 4px 4px 0 var(--sv-lilac, #c58bea); box-sizing: border-box; transform-origin: top left; }
 :root:root:root:root .dc-app .game-panel.hidden { display: none; }
 :root:root:root:root .dc-app .game-panel .game-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 :root:root:root:root .dc-app .game-panel .game-player { padding: 3px 12px; font-weight: 700; background: var(--bg-3); border: 2px solid currentColor; border-radius: 10px 8px 12px 9px; }
@@ -664,8 +664,9 @@
 :root:root:root:root .dc-app .game-panel .p1 { color: var(--sv-lilac, #c58bea); }
 :root:root:root:root .dc-app .game-panel .ttt .game-cell.new { animation: game-pop .4s cubic-bezier(.34,1.56,.64,1); }
 :root:root:root:root .dc-app .game-panel .c4 .game-cell.new::after { animation: game-drop .5s cubic-bezier(.5,0,.8,.5), game-squash .25s .5s ease-out; }
-:root:root:root:root .dc-app .game-panel .game-cell.win { animation: game-win .8s .5s ease-in-out infinite alternate; }
-@keyframes game-in { from { opacity: 0; transform: translateY(-10px) scale(.94); } }
+:root:root:root:root .dc-app .game-panel .game-cell.win { box-shadow: 0 0 0 3px var(--text); animation: game-win .8s .5s ease-in-out infinite alternate; }
+/* the square that completed the line pops in AND pulses (the pop-in rule would otherwise replace the pulse) */
+:root:root:root:root .dc-app .game-panel .ttt .game-cell.new.win { animation: game-pop .4s cubic-bezier(.34,1.56,.64,1), game-win .8s .5s ease-in-out infinite alternate; }
 @keyframes game-pop { from { transform: scale(.3) rotate(-20deg); } }
 @keyframes game-drop { from { transform: translateY(calc(var(--row) * -115%)); } }
 @keyframes game-squash { 40% { transform: scale(1.14,.84); } }
@@ -693,3 +694,17 @@
 }
 @media (prefers-reduced-motion: reduce) { :root:root:root:root .dc-composer :is(#typing-line, #chat-error, #t7-room-note) { transition: none !important; } }
 :root:root:root:root .dc-app .dc-composer { padding-bottom: 14px; } /* the typing line no longer spaces the input from the edge */
+
+:root:root:root:root .dc-app .game-panel > * { flex-shrink: 0; } /* rows keep their size while the panel morphs */
+
+/* Boards scale with the screen so the messages stay visible on small displays. */
+:root:root:root:root .dc-app .game-panel .game-grid { --cell: min(62px, 9vh, 18vw); grid-template-columns: repeat(3, var(--cell)); }
+:root:root:root:root .dc-app .game-panel .game-grid.c4 { --cell: min(40px, 3.8vh, 8.5vw); grid-template-columns: repeat(7, var(--cell)); gap: calc(var(--cell) * .15); width: auto; max-width: none; padding: 8px; }
+:root:root:root:root .dc-app .game-panel .game-cell { width: var(--cell); height: var(--cell); min-width: 0; font-size: calc(var(--cell) * .5); }
+:root:root:root:root .dc-app .game-panel .c4 .game-cell { font-size: 0; }
+@media (max-width: 700px), (max-height: 760px) {
+  :root:root:root:root .dc-app .game-panel { max-height: 68%; min-width: 0; margin: 6px 10px; padding: 8px 10px; gap: 7px; font-size: 13px; }
+  :root:root:root:root .dc-app .game-panel .game-row { gap: 6px; }
+  :root:root:root:root .dc-app .game-panel .game-btn { padding: 4px 10px; font-size: 12px; }
+  :root:root:root:root .dc-app .game-panel .game-player { padding: 1px 8px; }
+}
