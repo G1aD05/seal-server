@@ -29,6 +29,63 @@
     '<div class="pl-actions"><button type="button" class="btn-primary pl-retry">Reload</button><button type="button" class="btn-ghost pl-wait"></button></div></div>';
   wrap.appendChild(box);
   function q(c) { return box.querySelector(c); }
+  // ── download bar: in the loading card, then as a small strip over the game until downloads stop ──
+  var css = document.createElement('style');
+  css.textContent = '.pl-bar{align-self:stretch;flex:none;height:12px;overflow:hidden;border:2px solid var(--border-2,#4a3860);border-radius:99px}' +
+    '.pl-bar i{display:block;height:100%;width:0;background:var(--sv-pink,#f49bc8);transition:width .4s ease}' +
+    '.pl-bar.pl-unknown i{width:35%!important;animation:pl-slide 1.2s ease-in-out infinite alternate}@keyframes pl-slide{to{transform:translateX(186%)}}' +
+    '.pl-strip{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;width:min(320px,90%);box-sizing:border-box;display:none;flex-direction:column;gap:6px;padding:8px 12px;pointer-events:none;background:var(--surface,#181120);color:var(--text,#fff0cf);border:2px solid var(--border-2,#4a3860);border-radius:12px;font-size:13px;text-align:center;transition:opacity .5s}';
+  document.head.appendChild(css);
+  var strip = document.createElement('div'), sizes = null, watcher, fadeTimer;
+  strip.className = 'pl-strip';
+  strip.innerHTML = '<span role="status"></span><div class="pl-bar" role="progressbar" aria-label="Game download"><i></i></div>';
+  wrap.appendChild(strip);
+  var cardBar = document.createElement('div');
+  cardBar.className = 'pl-bar pl-unknown';
+  cardBar.innerHTML = '<i></i>';
+  box.querySelector('.pl-steps').before(cardBar);
+
+  // Expected size of a game: everything listed in its folder in the offline manifest.
+  function expected(target) {
+    var dir = decodeURIComponent(target.pathname).replace(/[^\/]*$/, '').replace(/^\/games(?=\/1\/)/, '');
+    sizes = sizes || fetch('/offline-manifest.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
+    return sizes.then(function (all) {
+      if (dir.split('/').length < 4) return 0; // a single-file game has no folder of its own
+      return Object.keys(all).reduce(function (sum, k) { return k.indexOf(dir) === 0 ? sum + all[k] : sum; }, 0);
+    });
+  }
+  var total = 0;
+  function fill(bar, fraction) {
+    bar.classList.toggle('pl-unknown', fraction === null);
+    bar.firstChild.style.width = fraction === null ? '' : Math.round(fraction * 100) + '%';
+    if (fraction === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', Math.round(fraction * 100));
+  }
+  function stopWatching() { clearInterval(watcher); clearTimeout(fadeTimer); strip.style.display = 'none'; }
+  // The frame's load event fires before many games finish fetching, so keep watching until files stop arriving.
+  function watch() {
+    stopWatching();
+    var label = strip.firstChild, bar = strip.lastChild, count = -1, changed = Date.now();
+    strip.style.display = 'flex'; strip.style.opacity = 1;
+    function finish(message) {
+      clearInterval(watcher);
+      fill(bar, 1); label.textContent = message;
+      fadeTimer = setTimeout(function () { strip.style.opacity = 0; fadeTimer = setTimeout(stopWatching, 600); }, 2500);
+    }
+    if (!url || url.origin !== location.origin) return finish('Game loaded (external site, downloads can’t be tracked)');
+    function poll() {
+      var info = inspect();
+      if (!info) return finish('Game loaded');
+      var bytes = info.bytes + pageSize;
+      if (info.count !== count) { count = info.count; changed = Date.now(); }
+      var fraction = total ? Math.min(0.99, bytes / total) : null;
+      fill(bar, fraction);
+      label.textContent = 'Downloading… ' + size(bytes) + (fraction === null ? '' : ' of about ' + size(total));
+      // A big file only shows up once it's complete, so wait longer while much is still expected.
+      if (Date.now() - changed > (fraction !== null && fraction < 0.9 ? 12000 : 4000)) finish('✓ Game downloaded');
+    }
+    watcher = setInterval(poll, 500); poll();
+  }
+
   var logo = q('.pl-logo'), text = q('.pl-text'), list = q('.pl-steps'), detail = q('.pl-detail'),
       retry = q('.pl-retry'), wait = q('.pl-wait');
 
@@ -100,6 +157,8 @@
         }
       }
     }
+    var got = info && total ? Math.min(0.99, (info.bytes + pageSize) / total) : null;
+    fill(cardBar, got);
     lines.push('Elapsed: ' + Math.floor((Date.now() - started) / 1000) + 's');
 
     var name = url ? title.textContent : 'your game';
@@ -115,7 +174,8 @@
   }
 
   function begin(n) {
-    stop(); run++;
+    stop(); stopWatching(); run++;
+    total = 0; fill(cardBar, null);
     started = lastProgress = Date.now();
     url = null; saved = false; pageSize = 0; fileCount = -1; problem = ''; step = -1;
     setStep(n); tick(); ticker = setInterval(tick, 250);
@@ -129,6 +189,7 @@
     try { oldDoc = frame.contentDocument; url = new URL(src, location.href); } catch (e) { return; }
     if (url.origin === location.origin) {
       var mine = run;
+      expected(url).then(function (n) { if (mine === run) total = n; });
       if (window.caches) {
         caches.open('severe-games-v1').then(function (c) { return c.match(url.href); })
           .then(function (hit) { if (mine === run) saved = !!hit; }).catch(function () {});
@@ -147,7 +208,7 @@
 
   frame.addEventListener('load', function () {
     if (!frame.getAttribute('src') || problem) return; // the empty frame's own load, or a known error
-    hide();
+    hide(); watch();
   });
   new MutationObserver(loading).observe(frame, { attributes: true, attributeFilter: ['src'] });
   // the page gave up before the frame got an address: show why, with a way to try again
