@@ -455,3 +455,4 @@
 :root:root:root:root .theme-pick { display: flex; align-items: center; gap: 7px; padding: 6px 12px 6px 7px; cursor: pointer; font-weight: 700; color: var(--text); background: var(--bg-3); border: 2px solid var(--border-2); border-radius: 12px 9px 13px 10px; }
 :root:root:root:root .theme-pick i { width: 20px; height: 20px; border-radius: 50%; }
 :root:root:root:root .theme-pick[aria-pressed="true"] { border-color: var(--text); box-shadow: 3px 3px 0 var(--sv-lilac); }
+:root:root:root:root #audio-target { margin-bottom: 10px; } /* space between the two Send Audio dropdowns */
